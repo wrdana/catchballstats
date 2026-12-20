@@ -304,14 +304,13 @@
             <thead>
               <tr class="bg-ice-100 text-navy-900 border-b border-ice-200">
                 <th class="py-2.5 px-3 text-left font-bold sticky left-0 bg-ice-100">Player</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-sky-100/70">Center S/F</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-sky-100/70">Ctr %</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-indigo-100/60">Line S/F</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-indigo-100/60">Line %</th>
-                <th class="py-2.5 px-2 text-center font-bold">Attacks</th>
-                <th class="py-2.5 px-2 text-center font-bold">Atk Pts</th>
-                <th class="py-2.5 px-2 text-center font-bold">Kill %</th>
-                <th class="py-2.5 px-2 text-center font-bold">Blk S/F</th>
+                <th class="py-2.5 px-2 text-center font-bold bg-aqua-100/60">Spikes S/F</th>
+                <th class="py-2.5 px-2 text-center font-bold bg-aqua-100/60">Kill %</th>
+                <th class="py-2.5 px-2 text-center font-bold bg-teal-50 text-teal-900">Share %</th>
+                <th class="py-2.5 px-2 text-center font-bold bg-sky-100/70">Ctr S/F (%)</th>
+                <th class="py-2.5 px-2 text-center font-bold bg-indigo-100/60">Line S/F (%)</th>
+                <th class="py-2.5 px-2 text-center font-bold bg-purple-50 text-purple-900">Into Blk</th>
+                <th class="py-2.5 px-2 text-center font-bold bg-blue-50 text-blue-900">Blk K/S/I</th>
                 <th class="py-2.5 px-2 text-center font-bold">Srv S/F</th>
                 <th class="py-2.5 px-2 text-center font-bold">Unf. Err</th>
                 <th class="py-2.5 px-2 text-center font-bold bg-orange-50 text-orange-900">Bad Pass</th>
@@ -324,7 +323,7 @@
         </div>
       </div>
       <p class="text-[11px] text-slate-500 px-1">
-        <strong>Net Impact</strong> = Attack Pts + Block S - Unf. Err - Serve F - Bad Pass (note: Aces are not logged separately from good serves).
+        <strong>Net Impact</strong> = Attack Pts + Blk Kill - Unf. Err - Serve F - Bad Pass. <strong>Into Blk</strong> (Blk'd) counts as a Total Attack attempt (Fail) and does <em>not</em> double-count as Pt Conceded (log Pt Conceded separately only if the opponent won the rally outright). <strong>Blk K/S/I</strong> = Kill (+1 pt) / Soft (0 pts) / Ineffective (0 pts).
       </p>
     </section>
 
@@ -1596,7 +1595,10 @@
           number, name: name || '',
           centerS: 0, centerF: 0,
           lineS: 0, lineF: 0,
+          intoBlock: 0,
           attacks: 0, attackPts: 0,
+          attackShare: 0,
+          blockKill: 0, blockSoft: 0, blockIneff: 0,
           blockOk: 0, blockFail: 0,
           serveOk: 0, serveFail: 0,
           unfErr: 0, badPass: 0, noCoverage: 0, netImpact: 0
@@ -1606,6 +1608,7 @@
       function computePlayerStats(events) {
         const map = new Map();
         state.roster.forEach(p => map.set(p.number, emptyPlayerStat(p.number, p.name)));
+        let teamTotalAttacks = 0;
 
         events.forEach(ev => {
           if (ev.player === 'Team') return;
@@ -1616,7 +1619,11 @@
           const isSuccess = ev.outcome === 'Success' || ev.outcome === 'Point';
           if (ev.statType === 'Attack') {
             row.attacks += 1;
+            teamTotalAttacks += 1;
             if (isSuccess) row.attackPts += 1;
+            if (ev.outcome === 'Blocked' || ev.zone === 'Blocked') {
+              row.intoBlock += 1;
+            }
             if (ev.zone === 'Center') {
               if (isSuccess) row.centerS += 1;
               else row.centerF += 1;
@@ -1625,8 +1632,14 @@
               else row.lineF += 1;
             }
           } else if (ev.statType === 'Block') {
-            if (ev.outcome === 'Success') row.blockOk += 1;
-            else row.blockFail += 1;
+            if (ev.outcome === 'Kill' || ev.outcome === 'Success') {
+              row.blockKill += 1;
+            } else if (ev.outcome === 'Soft') {
+              row.blockSoft += 1;
+            } else {
+              // 'Ineffective' or legacy 'Fail'
+              row.blockIneff += 1;
+            }
           } else if (ev.statType === 'Serve') {
             if (ev.outcome === 'Success') row.serveOk += 1;
             else row.serveFail += 1;
@@ -1640,7 +1653,10 @@
         });
 
         map.forEach(row => {
-          row.netImpact = row.attackPts + row.blockOk - row.unfErr - row.serveFail - row.badPass;
+          row.blockOk = row.blockKill;
+          row.blockFail = row.blockIneff;
+          row.attackShare = teamTotalAttacks ? Math.round((row.attacks / teamTotalAttacks) * 100) : 0;
+          row.netImpact = row.attackPts + row.blockKill - row.unfErr - row.serveFail - row.badPass;
         });
 
         return Array.from(map.values());
@@ -1668,7 +1684,7 @@
             } else if (ev.zone === 'Line') {
               if (isSuccess) rows[r].lineS += 1; else rows[r].lineF += 1;
             }
-          } else if (ev.statType === 'Block' && ev.outcome === 'Success') rows[r].blockPts += 1;
+          } else if (ev.statType === 'Block' && (ev.outcome === 'Kill' || ev.outcome === 'Success')) rows[r].blockPts += 1;
           else if (ev.statType === 'Opponent Error') rows[r].oppErr += 1;
           else if (ev.statType === 'Point Conceded') rows[r].ptConceded += 1;
           else if (ev.statType === 'Unforced Error') rows[r].unfErr += 1;
@@ -1686,7 +1702,7 @@
 
       function summarizeEvents(events) {
         let attackPts = 0, attacks = 0, centerS = 0, centerF = 0, lineS = 0, lineF = 0;
-        let blockS = 0, blockF = 0, serveS = 0, serveF = 0;
+        let blockS = 0, blockF = 0, blockKill = 0, blockSoft = 0, blockIneff = 0, intoBlock = 0, serveS = 0, serveF = 0;
         let oppErr = 0, ptConceded = 0, unfErr = 0, badPass = 0, noCoverage = 0;
         const countServeAsUnf = !!state.settings.countFailedServeAsUnfErr;
 
@@ -1694,11 +1710,13 @@
           const isSuccess = ev.outcome === 'Success' || ev.outcome === 'Point';
           if (ev.statType === 'Attack') {
             attacks++;
-            if (isSuccess) attackPts++;
+            if (isSuccess) attackPts++; if (ev.outcome === 'Blocked' || ev.zone === 'Blocked') intoBlock++;
             if (ev.zone === 'Center') { if (isSuccess) centerS++; else centerF++; }
             else if (ev.zone === 'Line') { if (isSuccess) lineS++; else lineF++; }
           } else if (ev.statType === 'Block') {
-            if (isSuccess) blockS++; else blockF++;
+            if (ev.outcome === 'Kill' || ev.outcome === 'Success') { blockS++; blockKill++; }
+            else if (ev.outcome === 'Soft') { blockSoft++; }
+            else { blockF++; blockIneff++; }
           } else if (ev.statType === 'Serve') {
             if (isSuccess) serveS++; else serveF++;
           } else if (ev.statType === 'Opponent Error') oppErr++;
@@ -1715,7 +1733,7 @@
 
         return {
           attackPts, attacks, centerS, centerF, lineS, lineF,
-          blockS, blockF, serveS, serveF,
+          blockS, blockF, blockKill, blockSoft, blockIneff, intoBlock, serveS, serveF,
           oppErr, ptConceded, unfErr, badPass, noCoverage, earnedPts, givenPts, ourPts, oppPts,
           killPct: pctNum(attackPts, attacks),
           centerPct: pctNum(centerS, centerS + centerF),
@@ -1782,12 +1800,12 @@
       }
 
       function buildPlayerExport(events) {
-        const headers = ['Player #', 'Name', 'Center S', 'Center F', 'Center %', 'Line S', 'Line F', 'Line %', 'Total Attacks', 'Attack Pts', 'Kill %', 'Block S', 'Block F', 'Serve S', 'Serve F', 'Unf. Err', 'Bad Pass', 'Net Impact'];
+        const headers = ['Player #', 'Name', 'Center S', 'Center F', 'Center %', 'Line S', 'Line F', 'Line %', 'Into Block', 'Total Attacks', 'Attack Pts', 'Total Spikes S/F', 'Kill %', 'Attack Share %', 'Blk Kill', 'Blk Soft', 'Blk Ineff', 'Serve S', 'Serve F', 'Unf. Err', 'Bad Pass', 'Net Impact'];
         const rows = computePlayerStats(events).map(p => [
           p.number, p.name, p.centerS, p.centerF, pct(p.centerS, p.centerS + p.centerF),
           p.lineS, p.lineF, pct(p.lineS, p.lineS + p.lineF),
-          p.attacks, p.attackPts, pct(p.attackPts, p.attacks),
-          p.blockOk, p.blockFail, p.serveOk, p.serveFail, p.unfErr, p.badPass, p.netImpact
+          p.intoBlock, p.attacks, p.attackPts, `${p.attackPts}/${p.attacks - p.attackPts}`, pct(p.attackPts, p.attacks), `${p.attackShare}%`,
+          p.blockKill, p.blockSoft, p.blockIneff, p.serveOk, p.serveFail, p.unfErr, p.badPass, p.netImpact
         ]);
         return { headers, rows };
       }
@@ -1844,7 +1862,7 @@
               ${zoneNum ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isServer ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-ice-100 text-navy-900'}">Z${zoneNum}${isServer ? ' · Srv' : ''}</span>` : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Bench</span>`}
             </div>
             <div class="text-[10px] font-medium text-slate-500 tabular-nums">
-              C ${st.centerS}/${st.centerS + st.centerF} · L ${st.lineS}/${st.lineS + st.lineF} · E ${st.unfErr} · BP ${st.badPass}
+              S/F ${st.attackPts}/${st.attacks - st.attackPts} · Blk'd ${st.intoBlock} · E ${st.unfErr} · BP ${st.badPass}
             </div>
           </div>
         `;
@@ -1875,13 +1893,14 @@
 
         // 4 Attack Placement Buttons row + 5 Secondary Buttons row
         const atkRow = document.createElement('div');
-        atkRow.className = 'grid grid-cols-4 gap-1';
+        atkRow.className = 'grid grid-cols-5 gap-1';
 
         const atkActions = [
           { label: 'Ctr ✓', sub: 'Atk Pt', cls: 'bg-sky-600 hover:bg-sky-700 text-white', zone: 'Center', outcome: 'Success', toast: 'Center Attack ✓' },
           { label: 'Ctr ✗', sub: 'Fail', cls: 'bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200', zone: 'Center', outcome: 'Fail', toast: 'Center Attack ✗' },
           { label: 'Line ✓', sub: 'Atk Pt', cls: 'bg-indigo-600 hover:bg-indigo-700 text-white', zone: 'Line', outcome: 'Success', toast: 'Line Attack ✓' },
-          { label: 'Line ✗', sub: 'Fail', cls: 'bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200', zone: 'Line', outcome: 'Fail', toast: 'Line Attack ✗' }
+          { label: 'Line ✗', sub: 'Fail', cls: 'bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200', zone: 'Line', outcome: 'Fail', toast: 'Line Attack ✗' },
+          { label: "Blk'd", sub: 'Into Blk', cls: 'bg-purple-600 hover:bg-purple-700 text-white', zone: 'Blocked', outcome: 'Blocked', toast: 'Attack Blocked (Attempt)' }
         ];
 
         atkActions.forEach(a => {
@@ -1894,11 +1913,12 @@
         });
 
         const secRow = document.createElement('div');
-        secRow.className = 'grid grid-cols-6 gap-1';
+        secRow.className = 'grid grid-cols-7 gap-1';
 
         const secActions = [
-          { label: 'Blk ✓', sub: 'Pt', cls: 'bg-blue-600 hover:bg-blue-700 text-white', stat: 'Block', outcome: 'Success', toast: 'Block Point' },
-          { label: 'Blk ✗', sub: 'Fail', cls: 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200', stat: 'Block', outcome: 'Fail', toast: 'Failed Block' },
+          { label: 'Blk K', sub: '+1 Pt', cls: 'bg-blue-600 hover:bg-blue-700 text-white', stat: 'Block', outcome: 'Kill', toast: 'Kill Block (+1 Pt)' },
+          { label: 'Blk S', sub: 'Soft', cls: 'bg-blue-100 hover:bg-blue-200 text-blue-900 border border-blue-200', stat: 'Block', outcome: 'Soft', toast: 'Soft Block (0 Pt)' },
+          { label: 'Blk F', sub: 'Ineff', cls: 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200', stat: 'Block', outcome: 'Ineffective', toast: 'Ineffective Block' },
           { label: 'Srv ✓', sub: 'Good', cls: 'bg-emerald-600 hover:bg-emerald-700 text-white', stat: 'Serve', outcome: 'Success', toast: 'Good Serve' },
           { label: 'Srv ✗', sub: 'Err', cls: 'bg-amber-500 hover:bg-amber-600 text-white', stat: 'Serve', outcome: 'Fail', toast: 'Failed Serve' },
           { label: 'Unf.E', sub: 'Opp', cls: 'bg-rose-600 hover:bg-rose-700 text-white', stat: 'Unforced Error', outcome: 'Error', toast: 'Unforced Error' },
@@ -2278,18 +2298,19 @@
         const foot = document.getElementById('playerStatsFoot');
         body.innerHTML = '';
 
-        let tcS = 0, tcF = 0, tlS = 0, tlF = 0, tAtk = 0, tAtkPt = 0, tBlkOk = 0, tBlkF = 0, tSrvOk = 0, tSrvF = 0, tErr = 0, tBp = 0, tNet = 0;
+        let tcS = 0, tcF = 0, tlS = 0, tlF = 0, tIb = 0, tAtk = 0, tAtkPt = 0, tBlkK = 0, tBlkS = 0, tBlkI = 0, tSrvOk = 0, tSrvF = 0, tErr = 0, tBp = 0, tNet = 0;
 
         rows.forEach((p, i) => {
           tcS += p.centerS; tcF += p.centerF; tlS += p.lineS; tlF += p.lineF;
-          tAtk += p.attacks; tAtkPt += p.attackPts;
-          tBlkOk += p.blockOk; tBlkF += p.blockFail;
+          tIb += p.intoBlock; tAtk += p.attacks; tAtkPt += p.attackPts;
+          tBlkK += p.blockKill; tBlkS += p.blockSoft; tBlkI += p.blockIneff;
           tSrvOk += p.serveOk; tSrvF += p.serveFail;
           tErr += p.unfErr; tBp += p.badPass; tNet += p.netImpact;
 
           const rowBg = i % 2 === 0 ? 'bg-white' : 'bg-ice-50/70';
           const tr = document.createElement('tr');
           tr.className = rowBg;
+          const totalFail = p.attacks - p.attackPts;
           tr.innerHTML = `
             <td class="py-2 px-3 font-bold text-navy-900 sticky left-0 ${rowBg}">
               <span class="inline-flex items-center gap-1.5">
@@ -2297,14 +2318,13 @@
                 <span class="text-xs font-semibold whitespace-nowrap">${escapeHtml(p.name || '—')}</span>
               </span>
             </td>
-            <td class="py-2 px-2 text-center bg-sky-50/40"><span class="font-bold text-sky-700">${p.centerS}</span><span class="text-slate-400">/</span>${p.centerF}</td>
-            <td class="py-2 px-2 text-center font-semibold text-sky-800 bg-sky-50/40">${pct(p.centerS, p.centerS + p.centerF)}</td>
-            <td class="py-2 px-2 text-center bg-indigo-50/40"><span class="font-bold text-indigo-700">${p.lineS}</span><span class="text-slate-400">/</span>${p.lineF}</td>
-            <td class="py-2 px-2 text-center font-semibold text-indigo-800 bg-indigo-50/40">${pct(p.lineS, p.lineS + p.lineF)}</td>
-            <td class="py-2 px-2 text-center font-semibold">${p.attacks}</td>
-            <td class="py-2 px-2 text-center font-bold text-aqua-600">${p.attackPts}</td>
-            <td class="py-2 px-2 text-center font-semibold text-slate-700">${pct(p.attackPts, p.attacks)}</td>
-            <td class="py-2 px-2 text-center">${p.blockOk}<span class="text-slate-400">/</span>${p.blockFail}</td>
+            <td class="py-2 px-2 text-center bg-aqua-50/40 font-bold text-navy-900"><span class="text-aqua-600">${p.attackPts}</span><span class="text-slate-400">/</span>${totalFail}</td>
+            <td class="py-2 px-2 text-center bg-aqua-50/40 font-extrabold text-aqua-700">${pct(p.attackPts, p.attacks)}</td>
+            <td class="py-2 px-2 text-center bg-teal-50/40 font-bold text-teal-800">${p.attackShare}%</td>
+            <td class="py-2 px-2 text-center bg-sky-50/40"><span class="font-bold text-sky-700">${p.centerS}</span><span class="text-slate-400">/</span>${p.centerF} <span class="text-[10px] text-sky-800">(${pct(p.centerS, p.centerS + p.centerF)})</span></td>
+            <td class="py-2 px-2 text-center bg-indigo-50/40"><span class="font-bold text-indigo-700">${p.lineS}</span><span class="text-slate-400">/</span>${p.lineF} <span class="text-[10px] text-indigo-800">(${pct(p.lineS, p.lineS + p.lineF)})</span></td>
+            <td class="py-2 px-2 text-center font-bold bg-purple-50/40 ${p.intoBlock > 0 ? 'text-purple-700' : 'text-slate-400'}">${p.intoBlock}</td>
+            <td class="py-2 px-2 text-center bg-blue-50/40 font-semibold text-blue-900">${p.blockKill}<span class="text-slate-400">/</span>${p.blockSoft}<span class="text-slate-400">/</span>${p.blockIneff}</td>
             <td class="py-2 px-2 text-center">${p.serveOk}<span class="text-slate-400">/</span><span class="text-rose-600">${p.serveFail}</span></td>
             <td class="py-2 px-2 text-center font-bold ${p.unfErr > 0 ? 'text-rose-600' : 'text-slate-400'}">${p.unfErr}</td>
             <td class="py-2 px-2 text-center font-bold bg-orange-50/40 ${p.badPass > 0 ? 'text-orange-700' : 'text-slate-400'}">${p.badPass}</td>
@@ -2316,14 +2336,13 @@
         foot.innerHTML = `
           <tr>
             <td class="py-2.5 px-3 sticky left-0 bg-slate-50">Total</td>
-            <td class="py-2.5 px-2 text-center">${tcS}/${tcF}</td>
-            <td class="py-2.5 px-2 text-center">${pct(tcS, tcS + tcF)}</td>
-            <td class="py-2.5 px-2 text-center">${tlS}/${tlF}</td>
-            <td class="py-2.5 px-2 text-center">${pct(tlS, tlS + tlF)}</td>
-            <td class="py-2.5 px-2 text-center">${tAtk}</td>
-            <td class="py-2.5 px-2 text-center text-aqua-600">${tAtkPt}</td>
-            <td class="py-2.5 px-2 text-center">${pct(tAtkPt, tAtk)}</td>
-            <td class="py-2.5 px-2 text-center">${tBlkOk}/${tBlkF}</td>
+            <td class="py-2.5 px-2 text-center bg-aqua-50">${tAtkPt}/${tAtk - tAtkPt}</td>
+            <td class="py-2.5 px-2 text-center bg-aqua-50 text-aqua-700">${pct(tAtkPt, tAtk)}</td>
+            <td class="py-2.5 px-2 text-center bg-teal-50 text-teal-900">${tAtk > 0 ? '100%' : '0%'}</td>
+            <td class="py-2.5 px-2 text-center">${tcS}/${tcF} (${pct(tcS, tcS + tcF)})</td>
+            <td class="py-2.5 px-2 text-center">${tlS}/${tlF} (${pct(tlS, tlS + tlF)})</td>
+            <td class="py-2.5 px-2 text-center text-purple-700 bg-purple-50">${tIb}</td>
+            <td class="py-2.5 px-2 text-center text-blue-900 bg-blue-50">${tBlkK}/${tBlkS}/${tBlkI}</td>
             <td class="py-2.5 px-2 text-center">${tSrvOk}/${tSrvF}</td>
             <td class="py-2.5 px-2 text-center text-rose-600">${tErr}</td>
             <td class="py-2.5 px-2 text-center text-orange-700 bg-orange-50">${tBp}</td>
@@ -2439,7 +2458,7 @@
         // KPI Strip
         const kpis = [
           { label: 'Score (Us - Opp)', value: `${sum.ourPts} - ${sum.oppPts}`, sub: sum.ourPts > sum.oppPts ? 'Leading' : sum.ourPts < sum.oppPts ? 'Trailing' : 'Even', color: 'text-navy-900' },
-          { label: 'Kill %', value: `${sum.killPct}%`, sub: `${sum.attackPts} / ${sum.attacks} attacks`, color: 'text-aqua-600' },
+          { label: 'Total Spikes (S/F)', value: `${sum.attackPts}/${sum.attacks - sum.attackPts} (${sum.killPct}%)`, sub: `Into Blk: ${sum.intoBlock} · Blk K/S/I: ${sum.blockKill}/${sum.blockSoft}/${sum.blockIneff}`, color: 'text-aqua-600' },
           { label: 'Center vs Line', value: `${sum.centerPct}% / ${sum.linePct}%`, sub: `C ${sum.centerS}/${sum.centerS + sum.centerF} · L ${sum.lineS}/${sum.lineS + sum.lineF}`, color: 'text-sky-700' },
           { label: 'Earned vs Given', value: `${sum.earnedPts} vs ${sum.givenPts}`, sub: `Given: E${sum.unfErr} S${sum.serveF} BP${sum.badPass} NC${sum.noCoverage}`, color: 'text-emerald-700' },
           { label: 'Breakdown Errors', value: `${sum.badPass + sum.noCoverage}`, sub: `Bad Pass ${sum.badPass} · No Cov ${sum.noCoverage}`, color: 'text-orange-700' }
@@ -2597,8 +2616,29 @@
           `;
         }).join('');
 
+        const atkLeaders = computePlayerStats(events).filter(x => x.attacks > 0).sort((a, b) => b.attacks - a.attacks).slice(0, 6);
+        const shareBarsHtml = atkLeaders.length ? `
+          <div class="bg-teal-50/60 border border-teal-200 rounded-xl p-3 space-y-1.5">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-900">Team Attack Share % (Who Is Getting the Offense)</div>
+            ${atkLeaders.map(x => `
+              <div class="flex items-center gap-2 text-[11px]">
+                <span class="w-24 font-bold text-navy-900 truncate">#${escapeHtml(x.number)} ${escapeHtml(x.name)}</span>
+                <div class="flex-1 h-2.5 bg-white border border-teal-100 rounded-full overflow-hidden">
+                  <div class="h-full bg-teal-500 rounded-full" style="width:${x.attackShare}%"></div>
+                </div>
+                <span class="w-20 text-right font-bold tabular-nums text-teal-900">${x.attackShare}% (${x.attacks})</span>
+              </div>
+            `).join('')}
+          </div>
+        ` : '';
+
         document.getElementById('deepDiveContent').innerHTML = `
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <div class="bg-teal-50 border border-teal-200 rounded-xl p-2.5 text-center">
+              <div class="text-[10px] font-bold uppercase text-teal-800">Total Spikes</div>
+              <div class="text-lg font-extrabold text-teal-950 tabular-nums">${pStats.attackPts}/${pStats.attacks - pStats.attackPts}</div>
+              <div class="text-[10px] text-teal-800">Kill ${pct(pStats.attackPts, pStats.attacks)} · Share ${pStats.attackShare}%</div>
+            </div>
             <div class="bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-center">
               <div class="text-[10px] font-bold uppercase text-sky-700">Center</div>
               <div class="text-lg font-extrabold text-sky-900 tabular-nums">${pct(pStats.centerS, pcTot)}</div>
@@ -2609,22 +2649,23 @@
               <div class="text-lg font-extrabold text-indigo-900 tabular-nums">${pct(pStats.lineS, plTot)}</div>
               <div class="text-[10px] text-indigo-700">${pStats.lineS}S / ${pStats.lineF}F</div>
             </div>
+            <div class="bg-purple-50 border border-purple-200 rounded-xl p-2.5 text-center">
+              <div class="text-[10px] font-bold uppercase text-purple-800">Into Block</div>
+              <div class="text-lg font-extrabold text-purple-950 tabular-nums">${pStats.intoBlock}</div>
+              <div class="text-[10px] text-purple-700">Attack Blocked</div>
+            </div>
             <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5 text-center">
-              <div class="text-[10px] font-bold uppercase text-blue-700">Blocks</div>
-              <div class="text-lg font-extrabold text-blue-900 tabular-nums">${pct(pStats.blockOk, pStats.blockOk + pStats.blockFail)}</div>
-              <div class="text-[10px] text-blue-700">${pStats.blockOk}S / ${pStats.blockFail}F</div>
+              <div class="text-[10px] font-bold uppercase text-blue-700">Blocks K/S/I</div>
+              <div class="text-lg font-extrabold text-blue-900 tabular-nums">${pStats.blockKill}/${pStats.blockSoft}/${pStats.blockIneff}</div>
+              <div class="text-[10px] text-blue-700">Kill / Soft / Ineff</div>
             </div>
-            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-center">
-              <div class="text-[10px] font-bold uppercase text-emerald-700">Serves</div>
-              <div class="text-lg font-extrabold text-emerald-900 tabular-nums">${pct(pStats.serveOk, pStats.serveOk + pStats.serveFail)}</div>
-              <div class="text-[10px] text-emerald-700">${pStats.serveOk}S / ${pStats.serveFail}F</div>
-            </div>
-            <div class="bg-aqua-50 border border-aqua-200 rounded-xl p-2.5 text-center col-span-2 sm:col-span-1">
+            <div class="bg-aqua-50 border border-aqua-200 rounded-xl p-2.5 text-center">
               <div class="text-[10px] font-bold uppercase text-navy-900">Net Impact</div>
               <div class="text-lg font-extrabold tabular-nums ${pStats.netImpact > 0 ? 'text-emerald-700' : pStats.netImpact < 0 ? 'text-rose-600' : 'text-slate-600'}">${pStats.netImpact > 0 ? '+' + pStats.netImpact : pStats.netImpact}</div>
               <div class="text-[10px] text-slate-600">E:${pStats.unfErr} · BP:${pStats.badPass}</div>
             </div>
           </div>
+          ${shareBarsHtml}
           <div class="overflow-x-auto border border-slate-100 rounded-xl">
             <table class="w-full text-xs border-collapse min-w-[520px] tabular-nums">
               <thead class="bg-slate-100 text-slate-600 font-bold">
