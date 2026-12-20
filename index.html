@@ -150,6 +150,10 @@
             <span>Server:</span>
             <span id="logServerName">#13 Dana</span>
           </span>
+          <button type="button" id="logSyncNowBtn" title="Sync active match to Google Sheet" class="tap-btn inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1 rounded-lg">
+            <span id="logSyncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="logSyncLabel">Sheet: Off</span>
+          </button>
         </div>
         <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5">
           <button type="button" id="btnOppError" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
@@ -546,6 +550,59 @@
 
     <!-- TAB 7: SETUP, SEASON ARCHIVE & EXPORT -->
     <section id="tab-setup" class="tab-panel hidden space-y-4">
+      <!-- Google Sheets Live Sync Card -->
+      <div class="bg-white rounded-2xl shadow-sm border border-aqua-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-navy-900 uppercase tracking-wider flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-aqua-500"></span>
+              <span>Google Sheets Live Sync</span>
+            </h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Writes directly to your <strong>Match Log</strong> tab (<code class="bg-slate-100 px-1 rounded">A5:J</code>) using <code class="bg-slate-100 px-1 rounded">replace_match</code> so re-syncing never duplicates rows.</p>
+          </div>
+          <span id="setupSyncBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Not connected</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 items-end">
+          <div class="lg:col-span-2">
+            <label for="inputSheetSyncUrl" class="block text-xs font-bold text-slate-600 mb-1">Apps Script Web App URL</label>
+            <input id="inputSheetSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-aqua-500" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="testSheetSyncBtn" class="tap-btn flex-1 px-3 py-2 rounded-xl bg-ice-100 hover:bg-ice-200 text-navy-900 border border-ice-200 text-xs font-bold">
+              Test Connection
+            </button>
+            <button type="button" id="syncMatchNowBtn" class="tap-btn flex-1 px-3 py-2 rounded-xl bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold shadow-sm">
+              Sync This Match
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input id="toggleAutoSync" type="checkbox" class="w-4 h-4 accent-aqua-600 rounded" />
+            <span class="text-xs font-bold text-slate-800">Auto-Sync after each tap</span>
+            <span class="text-[11px] text-slate-500">(debounced ~2s; stays local if offline)</span>
+          </label>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="copyAppsScriptBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold">
+              Copy Apps Script Code (Code.gs)
+            </button>
+            <span id="sheetSyncStatusText" class="text-[11px] font-medium text-slate-500"></span>
+          </div>
+        </div>
+
+        <details class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700">
+          <summary class="font-bold text-navy-900 cursor-pointer select-none">Quick 4-step setup (Extensions → Apps Script)</summary>
+          <ol class="list-decimal list-inside space-y-1 mt-2 text-[11px] leading-relaxed">
+            <li>Open your <strong>Catchball Match Stats Tracker</strong> Google Sheet and go to <strong>Extensions → Apps Script</strong>.</li>
+            <li>Replace the placeholder code with what <strong>Copy Apps Script Code</strong> copies to your clipboard, then click <strong>Save</strong>.</li>
+            <li>Click <strong>Deploy → New deployment</strong>, choose type <strong>Web app</strong>, set <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>, then click <strong>Deploy</strong> and authorize access.</li>
+            <li>Paste the generated <code class="bg-white border border-slate-200 px-1 rounded">/exec</code> URL above and click <strong>Test Connection</strong>.</li>
+          </ol>
+        </details>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <!-- Match Details & Archive Controls -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
@@ -864,6 +921,12 @@
           settings: {
             countFailedServeAsUnfErr: false
           },
+          sheetSync: {
+            url: '',
+            autoSync: false,
+            lastSyncAt: '',
+            lastStatus: ''
+          },
           roster: DEFAULT_ROSTER.map(p => ({ id: 'p_' + p.number, number: p.number, name: p.name })),
           lineups: {
             1: defaultLineup(),
@@ -912,11 +975,15 @@
         return list.filter(ev => ev && typeof ev === 'object').map(ev => ({
           id: ev.id || makeId(),
           timestamp: ev.timestamp || new Date().toISOString(),
+          date: ev.date || getTodayISO(),
+          match: ev.match || 'Match',
+          tier: ev.tier || 'Gold',
           set: Math.min(MAX_SETS, Math.max(1, Number(ev.set) || 1)),
           rotation: Math.min(6, Math.max(1, Number(ev.rotation) || 1)),
           player: ev.player != null ? String(ev.player) : 'Team',
-          stat: ev.stat || 'Unforced Error',
-          zone: ev.zone || '-',
+          playerName: ev.playerName != null ? String(ev.playerName) : '',
+          statType: ev.statType || ev.stat || 'Unforced Error',
+          zone: ev.zone != null ? String(ev.zone) : '',
           outcome: ev.outcome || 'Error'
         }));
       }
@@ -950,6 +1017,12 @@
           : [];
         const merged = Object.assign(base, raw, {
           settings: Object.assign(base.settings, raw.settings && typeof raw.settings === 'object' ? raw.settings : {}),
+          sheetSync: Object.assign(base.sheetSync, raw.sheetSync && typeof raw.sheetSync === 'object' ? {
+            url: raw.sheetSync.url != null ? String(raw.sheetSync.url).trim() : '',
+            autoSync: Boolean(raw.sheetSync.autoSync),
+            lastSyncAt: raw.sheetSync.lastSyncAt ? String(raw.sheetSync.lastSyncAt) : '',
+            lastStatus: raw.sheetSync.lastStatus ? String(raw.sheetSync.lastStatus) : ''
+          } : {}),
           lineups: {
             1: normalizeLineup(raw.lineups && raw.lineups[1]),
             2: normalizeLineup(raw.lineups && raw.lineups[2]),
@@ -1026,6 +1099,147 @@
           safeSetStorage(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {}
       }
+      const APPS_SCRIPT_CODE = "/**\n * Catchball Match Stats Tracker \u2014 Google Apps Script Sync Endpoint\n * Sheet: Catchball Match Stats Tracker\n * Tab:   Match Log (headers in A4:J4, data rows start at row 5)\n *\n * Columns (A:J):\n *   A: Date (YYYY-MM-DD)\n *   B: Match / Opponent\n *   C: Tier\n *   D: Set\n *   E: Rotation\n *   F: Player #\n *   G: Player Name\n *   H: Stat Type\n *   I: Zone / Placement\n *   J: Outcome\n *\n * Deploy via: Extensions -> Apps Script -> Deploy -> New deployment\n *   Type: Web app | Execute as: Me | Who has access: Anyone\n */\n\nconst SPREADSHEET_ID = '1ZxcsqTT3LRzoL0cyXx4NA5_Cnc8TNW06pfw-w2fYsn0';\nconst SHEET_NAME = 'Match Log';\nconst DATA_START_ROW = 5;\nconst NUM_COLS = 10;\n\nfunction getMatchLogSheet_() {\n  let ss = null;\n  try {\n    ss = SpreadsheetApp.getActiveSpreadsheet();\n  } catch (err) {}\n  if (!ss) {\n    ss = SpreadsheetApp.openById(SPREADSHEET_ID);\n  }\n  const sheet = ss.getSheetByName(SHEET_NAME);\n  if (!sheet) {\n    throw new Error('Sheet \"' + SHEET_NAME + '\" not found.');\n  }\n  return sheet;\n}\n\nfunction normalizeDateCell_(val) {\n  if (!val) return '';\n  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {\n    const tz = Session.getScriptTimeZone() || 'America/New_York';\n    return Utilities.formatDate(val, tz, 'yyyy-MM-dd');\n  }\n  const s = String(val).trim();\n  const m = s.match(/^(\\d{4}-\\d{2}-\\d{2})/);\n  return m ? m[1] : s;\n}\n\nfunction jsonOut_(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction doGet() {\n  try {\n    const sheet = getMatchLogSheet_();\n    const lastRow = sheet.getLastRow();\n    const rowCount = lastRow >= DATA_START_ROW ? lastRow - DATA_START_ROW + 1 : 0;\n    return jsonOut_({\n      ok: true,\n      sheet: SHEET_NAME,\n      rowCount: rowCount,\n      spreadsheetId: SPREADSHEET_ID\n    });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  }\n}\n\nfunction doPost(e) {\n  const lock = LockService.getScriptLock();\n  try {\n    lock.waitLock(10000);\n    if (!e || !e.postData || !e.postData.contents) {\n      return jsonOut_({ ok: false, error: 'Empty request body.' });\n    }\n    const payload = JSON.parse(e.postData.contents);\n    const action = payload.action || 'replace_match';\n    const incomingRows = Array.isArray(payload.rows) ? payload.rows : [];\n    const sheet = getMatchLogSheet_();\n\n    const cleanRows = incomingRows.map(function (r) {\n      const arr = Array.isArray(r) ? r.slice(0, NUM_COLS) : [];\n      while (arr.length < NUM_COLS) arr.push('');\n      return arr;\n    });\n\n    let deleted = 0;\n\n    if (action === 'replace_match') {\n      const targetDate = normalizeDateCell_(payload.date);\n      const targetMatch = String(payload.match || '').trim();\n      if (!targetDate || !targetMatch) {\n        return jsonOut_({ ok: false, error: 'replace_match requires date and match fields.' });\n      }\n\n      const lastRow = sheet.getLastRow();\n      if (lastRow >= DATA_START_ROW) {\n        const count = lastRow - DATA_START_ROW + 1;\n        const values = sheet.getRange(DATA_START_ROW, 1, count, NUM_COLS).getValues();\n        const kept = [];\n        for (let i = 0; i < values.length; i++) {\n          const row = values[i];\n          const rowDate = normalizeDateCell_(row[0]);\n          const rowMatch = String(row[1] || '').trim();\n          const isBlank = row.every(function (c) { return String(c || '').trim() === ''; });\n          if (isBlank) continue;\n          if (rowDate === targetDate && rowMatch === targetMatch) {\n            deleted++;\n          } else {\n            kept.push(row);\n          }\n        }\n        // Rewrite compacted data rows starting at DATA_START_ROW\n        sheet.getRange(DATA_START_ROW, 1, count, NUM_COLS).clearContent();\n        const finalRows = kept.concat(cleanRows);\n        if (finalRows.length > 0) {\n          sheet.getRange(DATA_START_ROW, 1, finalRows.length, NUM_COLS).setValues(finalRows);\n        }\n        return jsonOut_({\n          ok: true,\n          action: action,\n          date: targetDate,\n          match: targetMatch,\n          deleted: deleted,\n          added: cleanRows.length,\n          totalRows: finalRows.length\n        });\n      }\n    }\n\n    // Append path (or replace_match on an empty Match Log)\n    if (cleanRows.length > 0) {\n      const lastRowNow = sheet.getLastRow();\n      const startRow = Math.max(DATA_START_ROW, lastRowNow + 1);\n      sheet.getRange(startRow, 1, cleanRows.length, NUM_COLS).setValues(cleanRows);\n    }\n    const newLastRow = sheet.getLastRow();\n    const totalRows = newLastRow >= DATA_START_ROW ? newLastRow - DATA_START_ROW + 1 : 0;\n\n    return jsonOut_({\n      ok: true,\n      action: action,\n      deleted: deleted,\n      added: cleanRows.length,\n      totalRows: totalRows\n    });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  } finally {\n    try { lock.releaseLock(); } catch (err) {}\n  }\n}\n";
+      let autoSyncTimer = null;
+      let syncInFlight = false;
+      let syncRuntimeState = 'idle'; // idle | syncing | ok | error
+
+      function getSyncUrl() {
+        return (state.sheetSync && state.sheetSync.url ? String(state.sheetSync.url) : '').trim();
+      }
+
+      function renderSyncStatus() {
+        const url = getSyncUrl();
+        const dot = document.getElementById('logSyncDot');
+        const lbl = document.getElementById('logSyncLabel');
+        const badge = document.getElementById('setupSyncBadge');
+        const txt = document.getElementById('sheetSyncStatusText');
+        const urlInput = document.getElementById('inputSheetSyncUrl');
+        const autoEl = document.getElementById('toggleAutoSync');
+
+        if (urlInput && document.activeElement !== urlInput && urlInput.value !== url) urlInput.value = url;
+        if (autoEl) autoEl.checked = Boolean(state.sheetSync && state.sheetSync.autoSync);
+
+        if (!url) {
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          if (lbl) lbl.textContent = 'Sheet: Off';
+          if (badge) { badge.textContent = 'Not connected'; badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600'; }
+          if (txt) txt.textContent = 'Paste your Apps Script /exec URL to enable live sync.';
+          return;
+        }
+        if (syncRuntimeState === 'syncing') {
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+          if (lbl) lbl.textContent = 'Syncing...';
+          if (badge) { badge.textContent = 'Syncing...'; badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800'; }
+          if (txt) txt.textContent = 'Sending active match to Google Sheets...';
+          return;
+        }
+        if (syncRuntimeState === 'error') {
+          if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          if (lbl) lbl.textContent = 'Sync Err';
+          if (badge) { badge.textContent = 'Sync error'; badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800'; }
+          if (txt) txt.textContent = state.sheetSync.lastStatus || 'Sync failed (local stats safe).';
+          return;
+        }
+        const hasSynced = Boolean(state.sheetSync && state.sheetSync.lastSyncAt);
+        if (dot) dot.className = 'w-2 h-2 rounded-full ' + (hasSynced ? 'bg-emerald-500' : 'bg-aqua-500');
+        if (lbl) lbl.textContent = hasSynced ? (state.sheetSync.autoSync ? 'Synced · Auto' : 'Sync') : 'Sync Sheet';
+        if (badge) {
+          badge.textContent = hasSynced ? (state.sheetSync.autoSync ? 'Connected · Auto-Sync' : 'Connected') : 'Ready to test';
+          badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full ' + (hasSynced ? 'bg-emerald-100 text-emerald-800' : 'bg-aqua-100 text-aqua-600');
+        }
+        if (txt) {
+          txt.textContent = state.sheetSync.lastStatus || (hasSynced ? ('Last sync: ' + formatTime(state.sheetSync.lastSyncAt)) : 'Ready to test connection.');
+        }
+      }
+
+      function scheduleAutoSync() {
+        if (!state.sheetSync || !state.sheetSync.autoSync || !getSyncUrl()) return;
+        if (autoSyncTimer) clearTimeout(autoSyncTimer);
+        autoSyncTimer = setTimeout(() => {
+          syncActiveMatchToSheet(true);
+        }, 2000);
+      }
+
+      async function testSheetConnection() {
+        const url = getSyncUrl();
+        if (!url) {
+          showToast('Paste your Apps Script Web App URL first', 'error');
+          return;
+        }
+        syncRuntimeState = 'syncing';
+        renderSyncStatus();
+        try {
+          const res = await fetch(url, { method: 'GET' });
+          const data = await res.json();
+          if (data && data.ok) {
+            syncRuntimeState = 'idle';
+            state.sheetSync.lastStatus = `Connected to "${data.sheet || 'Match Log'}" (${data.rowCount ?? 0} rows).`;
+            state.sheetSync.lastSyncAt = state.sheetSync.lastSyncAt || new Date().toISOString();
+            saveState();
+            renderSyncStatus();
+            showToast(`Sheet connected (${data.rowCount ?? 0} rows)`, 'success');
+          } else {
+            throw new Error((data && data.error) || 'Unexpected response');
+          }
+        } catch (err) {
+          syncRuntimeState = 'error';
+          state.sheetSync.lastStatus = 'Connection failed: ' + (err && err.message ? err.message : 'Check URL & deployment access');
+          saveState();
+          renderSyncStatus();
+          showToast('Could not connect to Sheet (check URL/access)', 'error');
+        }
+      }
+
+      async function syncActiveMatchToSheet(silent) {
+        const url = getSyncUrl();
+        if (!url) {
+          if (!silent) showToast('Add your Apps Script URL in Setup & Export first', 'error');
+          return;
+        }
+        if (syncInFlight) return;
+        syncInFlight = true;
+        syncRuntimeState = 'syncing';
+        renderSyncStatus();
+        try {
+          const exported = buildMatchLogExport(state.events);
+          const payload = {
+            action: 'replace_match',
+            date: state.matchDate || getTodayISO(),
+            match: state.matchName || 'Match vs. Opponent',
+            rows: exported.rows
+          };
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          const textBody = await res.text();
+          let data = null;
+          try { data = JSON.parse(textBody); } catch (e) {}
+          if (res.ok && (!data || data.ok !== false)) {
+            syncRuntimeState = 'ok';
+            state.sheetSync.lastSyncAt = new Date().toISOString();
+            const added = data && typeof data.added === 'number' ? data.added : exported.rows.length;
+            const deleted = data && typeof data.deleted === 'number' ? data.deleted : 0;
+            state.sheetSync.lastStatus = `Synced ${added} row${added === 1 ? '' : 's'} at ${formatTime(state.sheetSync.lastSyncAt)}${deleted ? ` (replaced ${deleted})` : ''}.`;
+            saveState();
+            renderSyncStatus();
+            if (!silent) showToast(`Synced ${added} rows to Google Sheet!`, 'success');
+          } else {
+            throw new Error((data && data.error) || `HTTP ${res.status}`);
+          }
+        } catch (err) {
+          syncRuntimeState = 'error';
+          state.sheetSync.lastStatus = 'Sync failed (local stats safe): ' + (err && err.message ? err.message : 'Network error');
+          saveState();
+          renderSyncStatus();
+          if (!silent) showToast('Sync failed - local stats are safe', 'error');
+        } finally {
+          syncInFlight = false;
+        }
+      }
+
 
       function showToast(msg, tone) {
         const wrap = document.getElementById('toast');
@@ -1300,6 +1514,7 @@
         const who = playerNumber === 'Team' ? 'Team' : formatPlayerShort(playerNumber);
         const bad = outcome === 'Error' || outcome === 'Opp Point' || outcome === 'Fail';
         showToast(`${who} · ${label} (S${ev.set} R${ev.rotation})`, bad ? 'error' : 'success');
+        scheduleAutoSync();
       }
 
       function undoLast() {
@@ -1309,6 +1524,7 @@
         renderAll();
         const who = removed.player === 'Team' ? 'Team' : formatPlayerShort(removed.player);
         showToast(`Undid: ${who} ${removed.statType}${removed.zone ? ' ' + removed.zone : ''} (${removed.outcome})`);
+        scheduleAutoSync();
       }
 
       function deleteEventById(id) {
@@ -1318,6 +1534,7 @@
         saveState();
         renderAll();
         showToast('Event removed');
+        scheduleAutoSync();
       }
 
       // ---------- Stats Aggregation ----------
@@ -2548,6 +2765,7 @@
 
       function renderAll() {
         renderHeader();
+        renderSyncStatus();
         if (state.activeTab === 'log') renderLogTab();
         else if (state.activeTab === 'court') renderCourtTab();
         else if (state.activeTab === 'players') renderPlayerStatsTab();
@@ -2789,6 +3007,41 @@
         };
         reader.readAsText(file);
         e.target.value = '';
+      });
+
+      // Google Sheets Live Sync listeners
+      document.getElementById('inputSheetSyncUrl').addEventListener('input', e => {
+        state.sheetSync.url = e.target.value.trim();
+        syncRuntimeState = 'idle';
+        saveState();
+        renderSyncStatus();
+      });
+      document.getElementById('toggleAutoSync').addEventListener('change', e => {
+        if (e.target.checked && !getSyncUrl()) {
+          e.target.checked = false;
+          showToast('Add and test your Apps Script URL first', 'error');
+          return;
+        }
+        state.sheetSync.autoSync = e.target.checked;
+        saveState();
+        renderSyncStatus();
+        showToast(e.target.checked ? 'Auto-Sync enabled (~2s debounce)' : 'Auto-Sync turned off');
+      });
+      document.getElementById('copyAppsScriptBtn').addEventListener('click', () => {
+        copyText(APPS_SCRIPT_CODE, 'Apps Script (Code.gs)');
+      });
+      document.getElementById('testSheetSyncBtn').addEventListener('click', testSheetConnection);
+      document.getElementById('syncMatchNowBtn').addEventListener('click', () => syncActiveMatchToSheet(false));
+      document.getElementById('logSyncNowBtn').addEventListener('click', () => {
+        if (!getSyncUrl()) {
+          state.activeTab = 'setup';
+          saveState();
+          renderAll();
+          document.getElementById('inputSheetSyncUrl').focus();
+          showToast('Paste your Apps Script URL to connect Sheet');
+        } else {
+          syncActiveMatchToSheet(false);
+        }
       });
 
       document.addEventListener('keydown', e => {
