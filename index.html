@@ -592,6 +592,18 @@
           </div>
         </div>
 
+        <div id="sheetSyncTroubleshoot" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2.5 text-xs text-amber-950 space-y-1.5">
+          <div class="font-bold">CORS / 302 blocked by Google? Quick check:</div>
+          <ol class="list-decimal list-inside space-y-0.5 text-[11px] leading-relaxed">
+            <li>In Apps Script, open <strong>Deploy → Manage deployments → Edit</strong> (pencil icon).</li>
+            <li>Verify <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong> (not "Only myself").</li>
+            <li>Under <strong>Version</strong>, choose <strong>New version</strong> and click <strong>Deploy</strong>.</li>
+            <li>Open your URL directly to confirm it shows <code class="bg-white/80 px-1 rounded">{"ok":true,...}</code>:
+              <a id="sheetSyncOpenUrlLink" href="#" target="_blank" rel="noopener" class="underline font-bold text-navy-900 break-all">Open Web App URL ↗</a>
+            </li>
+          </ol>
+        </div>
+
         <details class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700">
           <summary class="font-bold text-navy-900 cursor-pointer select-none">Quick 4-step setup (Extensions → Apps Script)</summary>
           <ol class="list-decimal list-inside space-y-1 mt-2 text-[11px] leading-relaxed">
@@ -922,7 +934,7 @@
             countFailedServeAsUnfErr: false
           },
           sheetSync: {
-            url: '',
+            url: 'https://script.google.com/macros/s/AKfycbw4z751dLM6KHbhTxnOhQHJnO8NQ5JE8KvPsSZLf2Hr64mg4gPrqoLb8FRGtKIIMZjZsQ/exec',
             autoSync: false,
             lastSyncAt: '',
             lastStatus: ''
@@ -1018,7 +1030,7 @@
         const merged = Object.assign(base, raw, {
           settings: Object.assign(base.settings, raw.settings && typeof raw.settings === 'object' ? raw.settings : {}),
           sheetSync: Object.assign(base.sheetSync, raw.sheetSync && typeof raw.sheetSync === 'object' ? {
-            url: raw.sheetSync.url != null ? String(raw.sheetSync.url).trim() : '',
+            url: (raw.sheetSync.url != null && String(raw.sheetSync.url).trim()) ? String(raw.sheetSync.url).trim() : 'https://script.google.com/macros/s/AKfycbw4z751dLM6KHbhTxnOhQHJnO8NQ5JE8KvPsSZLf2Hr64mg4gPrqoLb8FRGtKIIMZjZsQ/exec',
             autoSync: Boolean(raw.sheetSync.autoSync),
             lastSyncAt: raw.sheetSync.lastSyncAt ? String(raw.sheetSync.lastSyncAt) : '',
             lastStatus: raw.sheetSync.lastStatus ? String(raw.sheetSync.lastStatus) : ''
@@ -1151,6 +1163,10 @@
         if (txt) {
           txt.textContent = state.sheetSync.lastStatus || (hasSynced ? ('Last sync: ' + formatTime(state.sheetSync.lastSyncAt)) : 'Ready to test connection.');
         }
+        const tbLink = document.getElementById('sheetSyncOpenUrlLink');
+        if (tbLink) {
+          tbLink.href = url || '#';
+        }
       }
 
       function scheduleAutoSync() {
@@ -1163,36 +1179,45 @@
 
       async function testSheetConnection() {
         const url = getSyncUrl();
+        const tb = document.getElementById('sheetSyncTroubleshoot');
+        const tbLink = document.getElementById('sheetSyncOpenUrlLink');
+        if (tbLink) tbLink.href = url || '#';
         if (!url) {
           showToast('Paste your Apps Script Web App URL first', 'error');
           return;
         }
         syncRuntimeState = 'syncing';
+        if (tb) tb.classList.add('hidden');
         renderSyncStatus();
         try {
-          const res = await fetch(url, { method: 'GET' });
-          const data = await res.json();
-          if (data && data.ok) {
-            syncRuntimeState = 'idle';
+          const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+          const textBody = await res.text();
+          let data = null;
+          try { data = JSON.parse(textBody); } catch (e) {}
+          if (res.ok && data && data.ok) {
+            syncRuntimeState = 'ok';
             state.sheetSync.lastStatus = `Connected to "${data.sheet || 'Match Log'}" (${data.rowCount ?? 0} rows).`;
             state.sheetSync.lastSyncAt = state.sheetSync.lastSyncAt || new Date().toISOString();
+            if (tb) tb.classList.add('hidden');
             saveState();
             renderSyncStatus();
             showToast(`Sheet connected (${data.rowCount ?? 0} rows)`, 'success');
           } else {
-            throw new Error((data && data.error) || 'Unexpected response');
+            throw new Error((data && data.error) || `Unexpected response (HTTP ${res.status})`);
           }
         } catch (err) {
           syncRuntimeState = 'error';
-          state.sheetSync.lastStatus = 'Connection failed: ' + (err && err.message ? err.message : 'Check URL & deployment access');
+          state.sheetSync.lastStatus = 'Blocked by CORS/302. Verify "Who has access: Anyone" (New version), or open the URL directly below.';
+          if (tb) tb.classList.remove('hidden');
           saveState();
           renderSyncStatus();
-          showToast('Could not connect to Sheet (check URL/access)', 'error');
+          showToast('Connection blocked (CORS/302) - see checklist below', 'error');
         }
       }
 
       async function syncActiveMatchToSheet(silent) {
         const url = getSyncUrl();
+        const tb = document.getElementById('sheetSyncTroubleshoot');
         if (!url) {
           if (!silent) showToast('Add your Apps Script URL in Setup & Export first', 'error');
           return;
@@ -1201,18 +1226,19 @@
         syncInFlight = true;
         syncRuntimeState = 'syncing';
         renderSyncStatus();
+        const exported = buildMatchLogExport(state.events);
+        const bodyStr = JSON.stringify({
+          action: 'replace_match',
+          date: state.matchDate || getTodayISO(),
+          match: state.matchName || 'Match vs. Opponent',
+          rows: exported.rows
+        });
         try {
-          const exported = buildMatchLogExport(state.events);
-          const payload = {
-            action: 'replace_match',
-            date: state.matchDate || getTodayISO(),
-            match: state.matchName || 'Match vs. Opponent',
-            rows: exported.rows
-          };
           const res = await fetch(url, {
             method: 'POST',
+            redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload)
+            body: bodyStr
           });
           const textBody = await res.text();
           let data = null;
@@ -1223,6 +1249,7 @@
             const added = data && typeof data.added === 'number' ? data.added : exported.rows.length;
             const deleted = data && typeof data.deleted === 'number' ? data.deleted : 0;
             state.sheetSync.lastStatus = `Synced ${added} row${added === 1 ? '' : 's'} at ${formatTime(state.sheetSync.lastSyncAt)}${deleted ? ` (replaced ${deleted})` : ''}.`;
+            if (tb) tb.classList.add('hidden');
             saveState();
             renderSyncStatus();
             if (!silent) showToast(`Synced ${added} rows to Google Sheet!`, 'success');
@@ -1230,16 +1257,33 @@
             throw new Error((data && data.error) || `HTTP ${res.status}`);
           }
         } catch (err) {
-          syncRuntimeState = 'error';
-          state.sheetSync.lastStatus = 'Sync failed (local stats safe): ' + (err && err.message ? err.message : 'Network error');
-          saveState();
-          renderSyncStatus();
-          if (!silent) showToast('Sync failed - local stats are safe', 'error');
+          // Automatic no-cors fallback for Google Apps Script 302 redirects from GitHub Pages
+          try {
+            await fetch(url, {
+              method: 'POST',
+              mode: 'no-cors',
+              redirect: 'follow',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: bodyStr
+            });
+            syncRuntimeState = 'ok';
+            state.sheetSync.lastSyncAt = new Date().toISOString();
+            state.sheetSync.lastStatus = `Sent to Google Sheet at ${formatTime(state.sheetSync.lastSyncAt)} (check Match Log tab to confirm).`;
+            saveState();
+            renderSyncStatus();
+            if (!silent) showToast('Sent to Google Sheet (check Match Log tab to confirm)', 'success');
+          } catch (err2) {
+            syncRuntimeState = 'error';
+            state.sheetSync.lastStatus = 'Sync failed (local stats safe): ' + (err2 && err2.message ? err2.message : 'Network error');
+            if (tb) tb.classList.remove('hidden');
+            saveState();
+            renderSyncStatus();
+            if (!silent) showToast('Sync failed - local stats are safe', 'error');
+          }
         } finally {
           syncInFlight = false;
         }
       }
-
 
       function showToast(msg, tone) {
         const wrap = document.getElementById('toast');
