@@ -148,7 +148,7 @@
           </span>
           <span class="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg">
             <span>Server:</span>
-            <span id="logServerName">#13 Dana</span>
+            <span id="logServerName">Unassigned</span>
           </span>
           <button type="button" id="logSyncNowBtn" title="Sync active match to Google Sheet" class="tap-btn inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1 rounded-lg">
             <span id="logSyncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
@@ -323,7 +323,7 @@
         </div>
       </div>
       <p class="text-[11px] text-slate-500 px-1">
-        <strong>Net Impact</strong> = Attack Pts + Blk Kill - Unf. Err - Serve F - Bad Pass. <strong>Into Blk</strong> (Blk'd) counts as a Total Attack attempt (Fail) and does <em>not</em> double-count as Pt Conceded (log Pt Conceded separately only if the opponent won the rally outright). <strong>Blk K/S/I</strong> = Kill (+1 pt) / Soft (0 pts) / Ineffective (0 pts).
+        <strong>Net Impact</strong> = Attack Pts + Blk Kill - Unf. Err - Serve F - Bad Pass. <strong>Into Blk</strong> (Blk'd) counts in <strong>Total Attacks &amp; Attack Share %</strong>, does <em>not</em> count as a Fail in <strong>Spikes S/F</strong> or <strong>Kill %</strong> (both strictly use Center+Line S / (S+F)), and does <em>not</em> double-count as Pt Conceded. <strong>Blk K/S/I</strong> = Kill (+1 pt) / Soft (0 pts) / Ineffective (0 pts).
       </p>
     </section>
 
@@ -571,8 +571,11 @@
             <button type="button" id="testSheetSyncBtn" class="tap-btn flex-1 px-3 py-2 rounded-xl bg-ice-100 hover:bg-ice-200 text-navy-900 border border-ice-200 text-xs font-bold">
               Test Connection
             </button>
+            <button type="button" id="refreshFromSheetBtn" class="tap-btn flex-1 px-3 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold">
+              Load / Refresh
+            </button>
             <button type="button" id="syncMatchNowBtn" class="tap-btn flex-1 px-3 py-2 rounded-xl bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold shadow-sm">
-              Sync This Match
+              Sync Match
             </button>
           </div>
         </div>
@@ -584,6 +587,9 @@
             <span class="text-[11px] text-slate-500">(debounced ~2s; stays local if offline)</span>
           </label>
           <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="saveRosterToSheetBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-ice-100 hover:bg-ice-200 text-navy-900 border border-ice-200 text-xs font-bold">
+              Save Roster to Sheet
+            </button>
             <button type="button" id="copyAppsScriptBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold">
               Copy Apps Script Code (Code.gs)
             </button>
@@ -621,7 +627,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="sm:col-span-2">
               <label for="inputMatchName" class="block text-xs font-bold text-slate-600 mb-1">Match / Opponent</label>
-              <input id="inputMatchName" type="text" placeholder="e.g., vs. Brookline Supernova" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-aqua-500" />
+              <input id="inputMatchName" type="text" placeholder="e.g., vs. Opponent Team" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-aqua-500" />
             </div>
             <div>
               <label for="inputMatchDate" class="block text-xs font-bold text-slate-600 mb-1">Date</label>
@@ -738,9 +744,9 @@
         <div class="pt-3 border-t border-slate-100 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label for="bulkRosterInput" class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Bulk Paste Roster</label>
-            <span class="text-[11px] text-slate-500">One player per line, e.g. <code class="bg-slate-100 px-1 rounded">13 Dana</code></span>
+            <span class="text-[11px] text-slate-500">One player per line, e.g. <code class="bg-slate-100 px-1 rounded">10 Alex</code></span>
           </div>
-          <textarea id="bulkRosterInput" rows="3" placeholder="13 Dana&#10;33 Gilli&#10;55 Kinamon" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-aqua-500"></textarea>
+          <textarea id="bulkRosterInput" rows="3" placeholder="10 Alex&#10;12 Sam&#10;7 Jordan" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-aqua-500"></textarea>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="bulkMergeBtn" class="tap-btn px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold">Update / Add Players</button>
             <button type="button" id="bulkReplaceBtn" class="tap-btn px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200">Replace Entire Roster</button>
@@ -795,32 +801,58 @@
     <div id="toastInner" class="bg-navy-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
   </div>
 
+  <!-- Connect Your Google Sheet Onboarding Overlay -->
+  <div id="connectSheetOverlay" class="hidden fixed inset-0 z-50 bg-navy-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-lg w-full p-5 sm:p-6 space-y-4 animate-pop">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-aqua-100 text-aqua-600 mb-1.5">
+            Generic Stats Tracker
+          </span>
+          <h2 class="text-xl font-extrabold text-navy-900 leading-tight">Connect Your Google Sheet</h2>
+          <p class="text-xs text-slate-600 mt-1">Paste your team's Apps Script Web App URL (<code class="bg-slate-100 px-1 rounded">/exec</code>) to load your <strong>Roster</strong>, <strong>Matches</strong>, and saved stats automatically.</p>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <label for="onboardSheetUrl" class="block text-xs font-bold text-slate-700">Apps Script Web App URL</label>
+        <input id="onboardSheetUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2.5 text-xs sm:text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-aqua-500" />
+        <p id="onboardStatusMsg" class="text-[11px] font-medium text-slate-500 hidden"></p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <button type="button" id="onboardConnectBtn" class="tap-btn flex-1 px-4 py-2.5 rounded-xl bg-aqua-500 hover:bg-aqua-600 text-white text-sm font-bold shadow-sm">
+          Connect &amp; Load
+        </button>
+        <button type="button" id="onboardOfflineBtn" class="tap-btn px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200">
+          Start Offline / Local Mode
+        </button>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-navy-900">Setting up a new team sheet?</span>
+          <button type="button" id="onboardCopyGsBtn" class="tap-btn px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
+            Copy Code.gs
+          </button>
+        </div>
+        <ol class="list-decimal list-inside space-y-0.5 text-[11px] text-slate-600 leading-relaxed">
+          <li>Create a Google Sheet with tabs <strong>Roster</strong>, <strong>Matches</strong>, and <strong>Match Log</strong>.</li>
+          <li>Open <strong>Extensions → Apps Script</strong>, paste <strong>Code.gs</strong>, and click <strong>Save</strong>.</li>
+          <li>Click <strong>Deploy → New deployment → Web app</strong> (<strong>Execute as: Me</strong>, <strong>Who has access: Anyone</strong>).</li>
+          <li>Paste the <code class="bg-white border border-slate-200 px-1 rounded">/exec</code> URL above (or bookmark <code class="bg-white border border-slate-200 px-1 rounded">?sheet=URL</code> to share with coaches).</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       'use strict';
 
       const STORAGE_KEY = 'catchball_match_stats_v6';
       const MAX_SETS = 3;
-      const DEFAULT_ROSTER = [
-        { number: '13', name: 'Dana' },
-        { number: '33', name: 'Gilli' },
-        { number: '55', name: 'Kinamon' },
-        { number: '12', name: 'Klarit' },
-        { number: '15', name: 'Liat' },
-        { number: '27', name: 'Lucy' },
-        { number: '8', name: 'Neta' },
-        { number: '18', name: 'Orly' },
-        { number: '5', name: 'Osnat' },
-        { number: '23', name: 'Reut' },
-        { number: '3', name: 'Sahar' },
-        { number: '26', name: 'Shiran' },
-        { number: '24', name: 'Sivan' },
-        { number: '4', name: 'Tally' },
-        { number: '20', name: 'Tamar' },
-        { number: '1', name: 'Yael' },
-        { number: '29', name: 'Yael Agmon' },
-        { number: '44', name: 'Yaeli' }
-      ];
+      const DEFAULT_ROSTER = [];
 
       const COURT_DISPLAY_ORDER = [4, 3, 2, 5, 6, 1];
       const ZONE_META = {
@@ -848,104 +880,43 @@
       }
 
       function createSeedMatches() {
-        return [
-          {
-            id: 'match_2026-11-08_cannons',
-            name: 'vs. Cannons',
-            date: '2026-11-08',
-            time: '6:00 PM',
-            tier: 'Gold',
-            officialScore: {
-              result: 'Lost 0-2 (39-43, -4)',
-              totalUs: 39,
-              totalOpp: 43,
-              sets: { 1: { us: 20, opp: 22 }, 2: { us: 19, opp: 21 } }
-            },
-            lineups: { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() },
-            events: []
-          },
-          {
-            id: 'match_2026-11-08_renegades_thunder',
-            name: 'vs. Renegades Thunder',
-            date: '2026-11-08',
-            time: '7:00 PM',
-            tier: 'Gold',
-            officialScore: {
-              result: 'Won 2-1 (50-55, -5)',
-              totalUs: 50,
-              totalOpp: 55,
-              sets: { 1: { us: 21, opp: 17 }, 2: { us: 10, opp: 21 }, 3: { us: 19, opp: 17 } }
-            },
-            lineups: { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() },
-            events: []
-          },
-          {
-            id: 'match_2026-12-13_renegades_thunder',
-            name: 'vs. Renegades Thunder',
-            date: '2026-12-13',
-            time: '3:00 PM',
-            tier: 'Gold',
-            officialScore: {
-              result: 'Won 2-0 (43-37, +6)',
-              totalUs: 43,
-              totalOpp: 37,
-              sets: { 1: { us: 21, opp: 17 }, 2: { us: 22, opp: 20 } }
-            },
-            lineups: { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() },
-            events: []
-          },
-          {
-            id: 'match_2026-12-13_purple_power',
-            name: 'vs. Purple Power',
-            date: '2026-12-13',
-            time: '4:00 PM',
-            tier: 'Gold',
-            officialScore: {
-              result: 'Lost 0-2 (30-42, -12)',
-              totalUs: 30,
-              totalOpp: 42,
-              sets: { 1: { us: 12, opp: 21 }, 2: { us: 18, opp: 21 } }
-            },
-            lineups: { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() },
-            events: []
-          }
-        ];
+        return [];
       }
 
       function defaultState() {
-        const seeded = createSeedMatches();
-        const active = seeded[2]; // Dec 13, 2026 @ 3:00 PM vs. Renegades Thunder
         return {
-          matchId: active.id,
-          matchName: active.name,
-          matchDate: active.date,
-          matchTime: active.time,
-          matchTier: active.tier,
-          officialScore: active.officialScore,
+          teamName: '',
+          offlineMode: false,
+          matchId: 'match_default',
+          matchName: 'vs. Opponent',
+          matchDate: getTodayISO(),
+          matchTime: '',
+          matchTier: 'Gold',
+          officialScore: null,
           activeSet: 1,
           activeRotation: 1,
           activeTab: 'log',
           showMiniCourt: true,
           huddleMode: false,
           reviewScope: 'current',
-          deepDivePlayer: '13',
+          deepDivePlayer: '',
           settings: {
             countFailedServeAsUnfErr: false
           },
           sheetSync: {
-            url: 'https://script.google.com/macros/s/AKfycbw4z751dLM6KHbhTxnOhQHJnO8NQ5JE8KvPsSZLf2Hr64mg4gPrqoLb8FRGtKIIMZjZsQ/exec',
+            url: '',
             autoSync: false,
             lastSyncAt: '',
             lastStatus: ''
           },
-          roster: DEFAULT_ROSTER.map(p => ({ id: 'p_' + p.number, number: p.number, name: p.name })),
+          roster: [],
           lineups: {
             1: defaultLineup(),
             2: defaultLineup(),
             3: defaultLineup()
           },
           events: [],
-          seasonArchive: seeded
+          seasonArchive: []
         };
       }
 
@@ -1029,7 +1000,7 @@
         const merged = Object.assign(base, raw, {
           settings: Object.assign(base.settings, raw.settings && typeof raw.settings === 'object' ? raw.settings : {}),
           sheetSync: Object.assign(base.sheetSync, raw.sheetSync && typeof raw.sheetSync === 'object' ? {
-            url: (raw.sheetSync.url != null && String(raw.sheetSync.url).trim()) ? String(raw.sheetSync.url).trim() : 'https://script.google.com/macros/s/AKfycbw4z751dLM6KHbhTxnOhQHJnO8NQ5JE8KvPsSZLf2Hr64mg4gPrqoLb8FRGtKIIMZjZsQ/exec',
+            url: raw.sheetSync.url != null ? String(raw.sheetSync.url).trim() : '',
             autoSync: Boolean(raw.sheetSync.autoSync),
             lastSyncAt: raw.sheetSync.lastSyncAt ? String(raw.sheetSync.lastSyncAt) : '',
             lastStatus: raw.sheetSync.lastStatus ? String(raw.sheetSync.lastStatus) : ''
@@ -1040,7 +1011,7 @@
             3: normalizeLineup(raw.lineups && raw.lineups[3])
           },
           events: normalizeEvents(raw.events),
-          roster: cleanRoster.length ? cleanRoster : base.roster,
+          roster: cleanRoster,
           seasonArchive: normalizeArchive(raw.seasonArchive, base.seasonArchive)
         });
         merged.activeSet = Math.min(MAX_SETS, Math.max(1, Number(merged.activeSet) || 1));
@@ -1110,7 +1081,7 @@
           safeSetStorage(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {}
       }
-      const APPS_SCRIPT_CODE = "/**\n * Catchball Match Stats Tracker \u2014 Google Apps Script Sync Endpoint\n * Sheet: Catchball Match Stats Tracker\n * Tab:   Match Log (headers in A4:J4, data rows start at row 5)\n *\n * Columns (A:J):\n *   A: Date (YYYY-MM-DD)\n *   B: Match / Opponent\n *   C: Tier\n *   D: Set\n *   E: Rotation\n *   F: Player #\n *   G: Player Name\n *   H: Stat Type\n *   I: Zone / Placement\n *   J: Outcome\n *\n * Deploy via: Extensions -> Apps Script -> Deploy -> New deployment\n *   Type: Web app | Execute as: Me | Who has access: Anyone\n */\n\nconst SPREADSHEET_ID = '1ZxcsqTT3LRzoL0cyXx4NA5_Cnc8TNW06pfw-w2fYsn0';\nconst SHEET_NAME = 'Match Log';\nconst DATA_START_ROW = 5;\nconst NUM_COLS = 10;\n\nfunction getMatchLogSheet_() {\n  let ss = null;\n  try {\n    ss = SpreadsheetApp.getActiveSpreadsheet();\n  } catch (err) {}\n  if (!ss) {\n    ss = SpreadsheetApp.openById(SPREADSHEET_ID);\n  }\n  const sheet = ss.getSheetByName(SHEET_NAME);\n  if (!sheet) {\n    throw new Error('Sheet \"' + SHEET_NAME + '\" not found.');\n  }\n  return sheet;\n}\n\nfunction normalizeDateCell_(val) {\n  if (!val) return '';\n  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {\n    const tz = Session.getScriptTimeZone() || 'America/New_York';\n    return Utilities.formatDate(val, tz, 'yyyy-MM-dd');\n  }\n  const s = String(val).trim();\n  const m = s.match(/^(\\d{4}-\\d{2}-\\d{2})/);\n  return m ? m[1] : s;\n}\n\nfunction jsonOut_(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction doGet() {\n  try {\n    const sheet = getMatchLogSheet_();\n    const lastRow = sheet.getLastRow();\n    const rowCount = lastRow >= DATA_START_ROW ? lastRow - DATA_START_ROW + 1 : 0;\n    return jsonOut_({\n      ok: true,\n      sheet: SHEET_NAME,\n      rowCount: rowCount,\n      spreadsheetId: SPREADSHEET_ID\n    });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  }\n}\n\nfunction doPost(e) {\n  const lock = LockService.getScriptLock();\n  try {\n    lock.waitLock(10000);\n    if (!e || !e.postData || !e.postData.contents) {\n      return jsonOut_({ ok: false, error: 'Empty request body.' });\n    }\n    const payload = JSON.parse(e.postData.contents);\n    const action = payload.action || 'replace_match';\n    const incomingRows = Array.isArray(payload.rows) ? payload.rows : [];\n    const sheet = getMatchLogSheet_();\n\n    const cleanRows = incomingRows.map(function (r) {\n      const arr = Array.isArray(r) ? r.slice(0, NUM_COLS) : [];\n      while (arr.length < NUM_COLS) arr.push('');\n      return arr;\n    });\n\n    let deleted = 0;\n\n    if (action === 'replace_match') {\n      const targetDate = normalizeDateCell_(payload.date);\n      const targetMatch = String(payload.match || '').trim();\n      if (!targetDate || !targetMatch) {\n        return jsonOut_({ ok: false, error: 'replace_match requires date and match fields.' });\n      }\n\n      const lastRow = sheet.getLastRow();\n      if (lastRow >= DATA_START_ROW) {\n        const count = lastRow - DATA_START_ROW + 1;\n        const values = sheet.getRange(DATA_START_ROW, 1, count, NUM_COLS).getValues();\n        const kept = [];\n        for (let i = 0; i < values.length; i++) {\n          const row = values[i];\n          const rowDate = normalizeDateCell_(row[0]);\n          const rowMatch = String(row[1] || '').trim();\n          const isBlank = row.every(function (c) { return String(c || '').trim() === ''; });\n          if (isBlank) continue;\n          if (rowDate === targetDate && rowMatch === targetMatch) {\n            deleted++;\n          } else {\n            kept.push(row);\n          }\n        }\n        // Rewrite compacted data rows starting at DATA_START_ROW\n        sheet.getRange(DATA_START_ROW, 1, count, NUM_COLS).clearContent();\n        const finalRows = kept.concat(cleanRows);\n        if (finalRows.length > 0) {\n          sheet.getRange(DATA_START_ROW, 1, finalRows.length, NUM_COLS).setValues(finalRows);\n        }\n        return jsonOut_({\n          ok: true,\n          action: action,\n          date: targetDate,\n          match: targetMatch,\n          deleted: deleted,\n          added: cleanRows.length,\n          totalRows: finalRows.length\n        });\n      }\n    }\n\n    // Append path (or replace_match on an empty Match Log)\n    if (cleanRows.length > 0) {\n      const lastRowNow = sheet.getLastRow();\n      const startRow = Math.max(DATA_START_ROW, lastRowNow + 1);\n      sheet.getRange(startRow, 1, cleanRows.length, NUM_COLS).setValues(cleanRows);\n    }\n    const newLastRow = sheet.getLastRow();\n    const totalRows = newLastRow >= DATA_START_ROW ? newLastRow - DATA_START_ROW + 1 : 0;\n\n    return jsonOut_({\n      ok: true,\n      action: action,\n      deleted: deleted,\n      added: cleanRows.length,\n      totalRows: totalRows\n    });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  } finally {\n    try { lock.releaseLock(); } catch (err) {}\n  }\n}\n";
+      const APPS_SCRIPT_CODE = "/**\n * Catchball Match Stats Tracker \u2014 Generic Google Apps Script Backend\n * Works with ANY copy of the Catchball Match Stats Tracker spreadsheet!\n *\n * Tabs read/written automatically:\n *   - Roster    (A1:D -> Player #, Player Name, Team, Active)\n *   - Matches   (A1:K -> Date, Time, Opponent, Tier, S1 Us, S1 Opp, S2 Us, S2 Opp, S3 Us, S3 Opp, Result Note)\n *   - Match Log (A4:J4 headers, data starts at row 5)\n *\n * Deploy via: Extensions -> Apps Script -> Deploy -> New deployment\n *   Type: Web app | Execute as: Me | Who has access: Anyone\n */\n\nconst SHEET_LOG = 'Match Log';\nconst SHEET_ROSTER = 'Roster';\nconst SHEET_MATCHES = 'Matches';\nconst LOG_START_ROW = 5;\nconst LOG_COLS = 10;\n\nfunction getSpreadsheet_() {\n  return SpreadsheetApp.getActiveSpreadsheet();\n}\n\nfunction normalizeDateCell_(val) {\n  if (!val) return '';\n  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {\n    const tz = Session.getScriptTimeZone() || 'America/New_York';\n    return Utilities.formatDate(val, tz, 'yyyy-MM-dd');\n  }\n  const s = String(val).trim();\n  const m = s.match(/^(\\d{4}-\\d{2}-\\d{2})/);\n  return m ? m[1] : s;\n}\n\nfunction formatTimeCell_(val) {\n  if (!val) return '';\n  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {\n    const tz = Session.getScriptTimeZone() || 'America/New_York';\n    return Utilities.formatDate(val, tz, 'h:mm a');\n  }\n  return String(val).trim();\n}\n\nfunction jsonOut_(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction readRoster_(ss) {\n  const sh = ss.getSheetByName(SHEET_ROSTER);\n  if (!sh) return { roster: [], teamName: '' };\n  const lastRow = sh.getLastRow();\n  if (lastRow < 2) return { roster: [], teamName: '' };\n  const values = sh.getRange(2, 1, lastRow - 1, 4).getValues();\n  const roster = [];\n  let teamName = '';\n  for (let i = 0; i < values.length; i++) {\n    const num = String(values[i][0] || '').trim();\n    const name = String(values[i][1] || '').trim();\n    const team = String(values[i][2] || '').trim();\n    const activeRaw = String(values[i][3] || 'YES').trim().toUpperCase();\n    if (!num) continue;\n    if (activeRaw === 'NO' || activeRaw === 'FALSE' || activeRaw === '0') continue;\n    if (!teamName && team) teamName = team;\n    roster.push({\n      id: 'p_' + num,\n      number: num,\n      name: name,\n      team: team\n    });\n  }\n  return { roster: roster, teamName: teamName };\n}\n\nfunction readMatches_(ss) {\n  const sh = ss.getSheetByName(SHEET_MATCHES);\n  if (!sh) return [];\n  const lastRow = sh.getLastRow();\n  if (lastRow < 2) return [];\n  const values = sh.getRange(2, 1, lastRow - 1, 11).getValues();\n  const matches = [];\n  for (let i = 0; i < values.length; i++) {\n    const r = values[i];\n    const date = normalizeDateCell_(r[0]);\n    const opponent = String(r[2] || '').trim();\n    if (!date && !opponent) continue;\n    const time = formatTimeCell_(r[1]);\n    const tier = String(r[3] || 'Gold').trim();\n    const s1u = r[4] !== '' && r[4] != null ? Number(r[4]) : null;\n    const s1o = r[5] !== '' && r[5] != null ? Number(r[5]) : null;\n    const s2u = r[6] !== '' && r[6] != null ? Number(r[6]) : null;\n    const s2o = r[7] !== '' && r[7] != null ? Number(r[7]) : null;\n    const s3u = r[8] !== '' && r[8] != null ? Number(r[8]) : null;\n    const s3o = r[9] !== '' && r[9] != null ? Number(r[9]) : null;\n    const resultNote = String(r[10] || '').trim();\n\n    const sets = {};\n    let totalUs = 0, totalOpp = 0;\n    if (s1u !== null && s1o !== null && !isNaN(s1u) && !isNaN(s1o)) { sets[1] = { us: s1u, opp: s1o }; totalUs += s1u; totalOpp += s1o; }\n    if (s2u !== null && s2o !== null && !isNaN(s2u) && !isNaN(s2o)) { sets[2] = { us: s2u, opp: s2o }; totalUs += s2u; totalOpp += s2o; }\n    if (s3u !== null && s3o !== null && !isNaN(s3u) && !isNaN(s3o)) { sets[3] = { us: s3u, opp: s3o }; totalUs += s3u; totalOpp += s3o; }\n\n    const matchName = opponent.toLowerCase().indexOf('vs.') === 0 ? opponent : ('vs. ' + opponent);\n    const diff = totalUs - totalOpp;\n    const hasScores = Object.keys(sets).length > 0;\n    const officialScore = hasScores ? {\n      result: (resultNote ? resultNote + ' ' : '') + '(' + totalUs + '-' + totalOpp + ', ' + (diff > 0 ? '+' + diff : diff) + ')',\n      totalUs: totalUs,\n      totalOpp: totalOpp,\n      sets: sets\n    } : null;\n\n    const slug = (date + '_' + opponent).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');\n    matches.push({\n      id: 'match_' + slug,\n      date: date,\n      time: time,\n      name: matchName,\n      opponent: opponent,\n      tier: tier,\n      officialScore: officialScore,\n      resultNote: resultNote\n    });\n  }\n  return matches;\n}\n\nfunction readLogEvents_(ss) {\n  const sh = ss.getSheetByName(SHEET_LOG);\n  if (!sh) return [];\n  const lastRow = sh.getLastRow();\n  if (lastRow < LOG_START_ROW) return [];\n  const count = lastRow - LOG_START_ROW + 1;\n  const values = sh.getRange(LOG_START_ROW, 1, count, LOG_COLS).getValues();\n  const events = [];\n  for (let i = 0; i < values.length; i++) {\n    const r = values[i];\n    const isBlank = r.every(function (c) { return String(c || '').trim() === ''; });\n    if (isBlank) continue;\n    const matchStr = String(r[1] || '').trim();\n    if (matchStr.indexOf('EXAMPLE') === 0) continue;\n    events.push({\n      id: 'gs_' + (LOG_START_ROW + i),\n      date: normalizeDateCell_(r[0]),\n      match: matchStr,\n      tier: String(r[2] || 'Gold').trim(),\n      set: Number(r[3]) || 1,\n      rotation: Number(r[4]) || 1,\n      player: String(r[5] || 'Team').trim(),\n      playerName: String(r[6] || '').trim(),\n      statType: String(r[7] || '').trim(),\n      zone: String(r[8] || '').trim(),\n      outcome: String(r[9] || '').trim()\n    });\n  }\n  return events;\n}\n\nfunction doGet(e) {\n  try {\n    const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action).toLowerCase() : 'load';\n    const ss = getSpreadsheet_();\n    const sheetTitle = ss.getName();\n    if (action === 'ping') {\n      const sh = ss.getSheetByName(SHEET_LOG);\n      const rowCount = sh && sh.getLastRow() >= LOG_START_ROW ? sh.getLastRow() - LOG_START_ROW + 1 : 0;\n      return jsonOut_({ ok: true, sheet: SHEET_LOG, sheetTitle: sheetTitle, rowCount: rowCount });\n    }\n    const rosterData = readRoster_(ss);\n    const matches = readMatches_(ss);\n    const events = readLogEvents_(ss);\n    return jsonOut_({\n      ok: true,\n      sheetTitle: sheetTitle,\n      teamName: rosterData.teamName,\n      roster: rosterData.roster,\n      matches: matches,\n      events: events,\n      rowCount: events.length\n    });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  }\n}\n\nfunction doPost(e) {\n  const lock = LockService.getScriptLock();\n  try {\n    lock.waitLock(10000);\n    if (!e || !e.postData || !e.postData.contents) {\n      return jsonOut_({ ok: false, error: 'Empty request body.' });\n    }\n    const payload = JSON.parse(e.postData.contents);\n    const action = payload.action || 'replace_match';\n    const ss = getSpreadsheet_();\n\n    if (action === 'save_roster') {\n      let sh = ss.getSheetByName(SHEET_ROSTER);\n      if (!sh) {\n        sh = ss.insertSheet(SHEET_ROSTER);\n        sh.getRange(1, 1, 1, 4).setValues([['Player #', 'Player Name', 'Team', 'Active']]);\n      }\n      const list = Array.isArray(payload.roster) ? payload.roster : [];\n      const teamName = String(payload.teamName || '').trim();\n      const lastRow = sh.getLastRow();\n      if (lastRow >= 2) sh.getRange(2, 1, lastRow - 1, 4).clearContent();\n      const rows = list.filter(function (p) { return p && p.number != null && String(p.number).trim() !== ''; })\n        .map(function (p) {\n          return [String(p.number).trim(), String(p.name || '').trim(), String(p.team || teamName || '').trim(), 'YES'];\n        });\n      if (rows.length > 0) sh.getRange(2, 1, rows.length, 4).setValues(rows);\n      return jsonOut_({ ok: true, action: action, saved: rows.length });\n    }\n\n    if (action === 'save_match') {\n      let sh = ss.getSheetByName(SHEET_MATCHES);\n      if (!sh) {\n        sh = ss.insertSheet(SHEET_MATCHES);\n        sh.getRange(1, 1, 1, 11).setValues([['Date', 'Time', 'Opponent', 'Tier', 'S1 Us', 'S1 Opp', 'S2 Us', 'S2 Opp', 'S3 Us', 'S3 Opp', 'Result Note']]);\n      }\n      const m = payload.match || payload;\n      const date = normalizeDateCell_(m.date);\n      const time = String(m.time || '').trim();\n      const opp = String(m.opponent || m.name || '').replace(/^vs\\.\\s*/i, '').trim();\n      const tier = String(m.tier || 'Gold').trim();\n      const sets = (m.officialScore && m.officialScore.sets) ? m.officialScore.sets : {};\n      const row = [\n        date, time, opp, tier,\n        sets[1] ? sets[1].us : '', sets[1] ? sets[1].opp : '',\n        sets[2] ? sets[2].us : '', sets[2] ? sets[2].opp : '',\n        sets[3] ? sets[3].us : '', sets[3] ? sets[3].opp : '',\n        String(m.resultNote || '').trim()\n      ];\n      const lastRow = sh.getLastRow();\n      let updated = false;\n      if (lastRow >= 2 && date && opp) {\n        const existing = sh.getRange(2, 1, lastRow - 1, 3).getValues();\n        for (let i = 0; i < existing.length; i++) {\n          if (normalizeDateCell_(existing[i][0]) === date && String(existing[i][2] || '').trim() === opp) {\n            sh.getRange(2 + i, 1, 1, 11).setValues([row]);\n            updated = true;\n            break;\n          }\n        }\n      }\n      if (!updated) sh.getRange(Math.max(2, lastRow + 1), 1, 1, 11).setValues([row]);\n      return jsonOut_({ ok: true, action: action, updated: updated });\n    }\n\n    // Default: replace_match / append on Match Log\n    const sheet = ss.getSheetByName(SHEET_LOG);\n    if (!sheet) throw new Error('Sheet \"' + SHEET_LOG + '\" not found.');\n    const incomingRows = Array.isArray(payload.rows) ? payload.rows : [];\n    const cleanRows = incomingRows.map(function (r) {\n      const arr = Array.isArray(r) ? r.slice(0, LOG_COLS) : [];\n      while (arr.length < LOG_COLS) arr.push('');\n      return arr;\n    });\n\n    let deleted = 0;\n    if (action === 'replace_match') {\n      const targetDate = normalizeDateCell_(payload.date);\n      const targetMatch = String(payload.match || '').trim();\n      if (!targetDate || !targetMatch) {\n        return jsonOut_({ ok: false, error: 'replace_match requires date and match fields.' });\n      }\n      const lastRow = sheet.getLastRow();\n      if (lastRow >= LOG_START_ROW) {\n        const count = lastRow - LOG_START_ROW + 1;\n        const values = sheet.getRange(LOG_START_ROW, 1, count, LOG_COLS).getValues();\n        const kept = [];\n        for (let i = 0; i < values.length; i++) {\n          const row = values[i];\n          const isBlank = row.every(function (c) { return String(c || '').trim() === ''; });\n          if (isBlank) continue;\n          if (normalizeDateCell_(row[0]) === targetDate && String(row[1] || '').trim() === targetMatch) {\n            deleted++;\n          } else {\n            kept.push(row);\n          }\n        }\n        sheet.getRange(LOG_START_ROW, 1, count, LOG_COLS).clearContent();\n        const finalRows = kept.concat(cleanRows);\n        if (finalRows.length > 0) {\n          sheet.getRange(LOG_START_ROW, 1, finalRows.length, LOG_COLS).setValues(finalRows);\n        }\n        return jsonOut_({ ok: true, action: action, date: targetDate, match: targetMatch, deleted: deleted, added: cleanRows.length, totalRows: finalRows.length });\n      }\n    }\n\n    if (cleanRows.length > 0) {\n      const startRow = Math.max(LOG_START_ROW, sheet.getLastRow() + 1);\n      sheet.getRange(startRow, 1, cleanRows.length, LOG_COLS).setValues(cleanRows);\n    }\n    const newLastRow = sheet.getLastRow();\n    const totalRows = newLastRow >= LOG_START_ROW ? newLastRow - LOG_START_ROW + 1 : 0;\n    return jsonOut_({ ok: true, action: action, deleted: deleted, added: cleanRows.length, totalRows: totalRows });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  } finally {\n    try { lock.releaseLock(); } catch (err) {}\n  }\n}\n";
       let autoSyncTimer = null;
       let syncInFlight = false;
       let syncRuntimeState = 'idle'; // idle | syncing | ok | error
@@ -1174,6 +1145,162 @@
         autoSyncTimer = setTimeout(() => {
           syncActiveMatchToSheet(true);
         }, 2000);
+      }
+
+
+      function showOnboardingOverlay(show, msg, isErr) {
+        const ov = document.getElementById('connectSheetOverlay');
+        if (!ov) return;
+        ov.classList.toggle('hidden', !show);
+        const inp = document.getElementById('onboardSheetUrl');
+        if (inp && show) inp.value = getSyncUrl();
+        const st = document.getElementById('onboardStatusMsg');
+        if (st) {
+          if (msg) {
+            st.textContent = msg;
+            st.className = 'text-[11px] font-semibold ' + (isErr ? 'text-rose-600' : 'text-emerald-700');
+            st.classList.remove('hidden');
+          } else {
+            st.classList.add('hidden');
+          }
+        }
+      }
+
+      function mergeSheetData(data) {
+        if (data.teamName) state.teamName = String(data.teamName).trim();
+        if (Array.isArray(data.roster) && data.roster.length > 0) {
+          state.roster = data.roster.filter(p => p && p.number != null && String(p.number).trim() !== '').map(p => ({
+            id: p.id || ('p_' + String(p.number).trim()),
+            number: String(p.number).trim(),
+            name: p.name != null ? String(p.name).trim() : '',
+            team: p.team != null ? String(p.team).trim() : ''
+          }));
+          if (!state.deepDivePlayer && state.roster[0]) state.deepDivePlayer = state.roster[0].number;
+        }
+        const incomingEvents = Array.isArray(data.events) ? normalizeEvents(data.events) : [];
+        const incomingMatches = Array.isArray(data.matches) ? data.matches : [];
+        const byKey = new Map();
+        const makeKey = (d, n) => String(d || '').trim() + '||' + String(n || '').trim().toLowerCase();
+
+        incomingMatches.forEach(m => {
+          if (!m || !m.date) return;
+          const mName = m.name || ('vs. ' + (m.opponent || 'Opponent'));
+          const existing = state.seasonArchive.find(x => makeKey(x.date, x.name) === makeKey(m.date, mName));
+          byKey.set(makeKey(m.date, mName), {
+            id: m.id || (existing ? existing.id : makeId()),
+            name: mName,
+            date: m.date,
+            time: m.time || '',
+            tier: m.tier || 'Gold',
+            officialScore: m.officialScore || null,
+            resultNote: m.resultNote || '',
+            lineups: existing && existing.lineups ? existing.lineups : { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() },
+            events: []
+          });
+        });
+
+        incomingEvents.forEach(ev => {
+          const k = makeKey(ev.date, ev.match);
+          if (!byKey.has(k)) {
+            byKey.set(k, {
+              id: 'match_' + safeSlug(ev.date + '_' + ev.match),
+              name: ev.match || 'vs. Opponent',
+              date: ev.date || getTodayISO(),
+              time: '',
+              tier: ev.tier || 'Gold',
+              officialScore: null,
+              lineups: { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() },
+              events: []
+            });
+          }
+          byKey.get(k).events.push(ev);
+        });
+
+        if (byKey.size > 0) {
+          const mergedList = Array.from(byKey.values()).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+          state.seasonArchive = mergedList;
+          const curMatch = mergedList.find(m => m.id === state.matchId) || mergedList[mergedList.length - 1];
+          state.matchId = curMatch.id;
+          state.matchName = curMatch.name;
+          state.matchDate = curMatch.date;
+          state.matchTime = curMatch.time || '';
+          state.matchTier = curMatch.tier || 'Gold';
+          state.officialScore = curMatch.officialScore || null;
+          state.lineups = curMatch.lineups ? JSON.parse(JSON.stringify(curMatch.lineups)) : { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() };
+          state.events = curMatch.events ? JSON.parse(JSON.stringify(curMatch.events)) : [];
+        }
+        state.offlineMode = false;
+      }
+
+      async function loadFromSheet(overrideUrl, silent) {
+        const url = (overrideUrl != null ? String(overrideUrl) : getSyncUrl()).trim();
+        const tb = document.getElementById('sheetSyncTroubleshoot');
+        if (!url) {
+          if (!silent) showToast('Paste your Apps Script Web App URL first', 'error');
+          return false;
+        }
+        state.sheetSync.url = url;
+        syncRuntimeState = 'syncing';
+        renderSyncStatus();
+        if (document.getElementById('connectSheetOverlay') && !document.getElementById('connectSheetOverlay').classList.contains('hidden')) {
+          showOnboardingOverlay(true, 'Connecting and loading Roster, Matches & Events...', false);
+        }
+        try {
+          const sep = url.indexOf('?') >= 0 ? '&' : '?';
+          const res = await fetch(url + sep + 'action=load', { method: 'GET', redirect: 'follow' });
+          const textBody = await res.text();
+          let data = null;
+          try { data = JSON.parse(textBody); } catch (e) {}
+          if (!res.ok || !data || data.ok === false) {
+            throw new Error((data && data.error) || `HTTP ${res.status}`);
+          }
+          mergeSheetData(data);
+          syncRuntimeState = 'ok';
+          state.sheetSync.lastSyncAt = new Date().toISOString();
+          state.sheetSync.lastStatus = `Loaded ${state.roster.length} players, ${state.seasonArchive.length} matches, ${(data.events || []).length} events.`;
+          if (tb) tb.classList.add('hidden');
+          showOnboardingOverlay(false);
+          saveState();
+          renderAll();
+          if (!silent) showToast(`Loaded ${state.roster.length} players & ${state.seasonArchive.length} matches`, 'success');
+          return true;
+        } catch (err) {
+          syncRuntimeState = 'error';
+          state.sheetSync.lastStatus = 'Could not load from Sheet (CORS/302). Verify "Who has access: Anyone" (New version).';
+          if (tb) tb.classList.remove('hidden');
+          if (document.getElementById('connectSheetOverlay') && !document.getElementById('connectSheetOverlay').classList.contains('hidden')) {
+            showOnboardingOverlay(true, 'Could not load sheet. Check Deploy -> Web app -> Who has access: Anyone (New version).', true);
+          }
+          saveState();
+          renderSyncStatus();
+          if (!silent) showToast('Could not load from Sheet (check deployment access)', 'error');
+          return false;
+        }
+      }
+
+      async function saveRosterToSheet() {
+        const url = getSyncUrl();
+        if (!url) { showToast('Connect your Google Sheet first', 'error'); return; }
+        syncRuntimeState = 'syncing';
+        renderSyncStatus();
+        const bodyStr = JSON.stringify({ action: 'save_roster', teamName: state.teamName || '', roster: state.roster });
+        try {
+          const res = await fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: bodyStr });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          syncRuntimeState = 'ok';
+          state.sheetSync.lastSyncAt = new Date().toISOString();
+          state.sheetSync.lastStatus = `Saved ${state.roster.length} players to Roster tab.`;
+          saveState(); renderSyncStatus(); showToast(`Saved ${state.roster.length} players to Roster tab`, 'success');
+        } catch (err) {
+          try {
+            await fetch(url, { method: 'POST', mode: 'no-cors', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: bodyStr });
+            syncRuntimeState = 'ok';
+            state.sheetSync.lastStatus = `Sent ${state.roster.length} players to Roster tab (check Sheet to confirm).`;
+            saveState(); renderSyncStatus(); showToast('Sent roster to Google Sheet', 'success');
+          } catch (err2) {
+            syncRuntimeState = 'error'; renderSyncStatus(); showToast('Roster sync failed', 'error');
+          }
+        }
       }
 
       async function testSheetConnection() {
@@ -1735,7 +1862,7 @@
           attackPts, attacks, centerS, centerF, lineS, lineF,
           blockS, blockF, blockKill, blockSoft, blockIneff, intoBlock, serveS, serveF,
           oppErr, ptConceded, unfErr, badPass, noCoverage, earnedPts, givenPts, ourPts, oppPts,
-          killPct: pctNum(attackPts, attacks),
+          killPct: pctNum(centerS + lineS, centerS + centerF + lineS + lineF),
           centerPct: pctNum(centerS, centerS + centerF),
           linePct: pctNum(lineS, lineS + lineF)
         };
@@ -1804,7 +1931,7 @@
         const rows = computePlayerStats(events).map(p => [
           p.number, p.name, p.centerS, p.centerF, pct(p.centerS, p.centerS + p.centerF),
           p.lineS, p.lineF, pct(p.lineS, p.lineS + p.lineF),
-          p.intoBlock, p.attacks, p.attackPts, `${p.attackPts}/${p.attacks - p.attackPts}`, pct(p.attackPts, p.attacks), `${p.attackShare}%`,
+          p.intoBlock, p.attacks, p.attackPts, `${p.centerS + p.lineS}/${p.centerF + p.lineF}`, pct(p.centerS + p.lineS, p.centerS + p.centerF + p.lineS + p.lineF), `${p.attackShare}%`,
           p.blockKill, p.blockSoft, p.blockIneff, p.serveOk, p.serveFail, p.unfErr, p.badPass, p.netImpact
         ]);
         return { headers, rows };
@@ -1862,7 +1989,7 @@
               ${zoneNum ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isServer ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-ice-100 text-navy-900'}">Z${zoneNum}${isServer ? ' · Srv' : ''}</span>` : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Bench</span>`}
             </div>
             <div class="text-[10px] font-medium text-slate-500 tabular-nums">
-              S/F ${st.attackPts}/${st.attacks - st.attackPts} · Blk'd ${st.intoBlock} · E ${st.unfErr} · BP ${st.badPass}
+              S/F ${st.centerS + st.lineS}/${st.centerF + st.lineF} · Blk'd ${st.intoBlock} · E ${st.unfErr} · BP ${st.badPass}
             </div>
           </div>
         `;
@@ -1884,7 +2011,7 @@
 
         const pctBadge = document.createElement('span');
         pctBadge.className = 'text-[11px] font-extrabold text-aqua-600 bg-aqua-50 border border-aqua-200 px-1.5 py-0.5 rounded-lg tabular-nums';
-        pctBadge.textContent = pct(st.attackPts, st.attacks);
+        pctBadge.textContent = pct(st.centerS + st.lineS, st.centerS + st.centerF + st.lineS + st.lineF);
 
         right.appendChild(swapBtn);
         right.appendChild(pctBadge);
@@ -2310,7 +2437,8 @@
           const rowBg = i % 2 === 0 ? 'bg-white' : 'bg-ice-50/70';
           const tr = document.createElement('tr');
           tr.className = rowBg;
-          const totalFail = p.attacks - p.attackPts;
+          const decS = p.centerS + p.lineS;
+          const decF = p.centerF + p.lineF;
           tr.innerHTML = `
             <td class="py-2 px-3 font-bold text-navy-900 sticky left-0 ${rowBg}">
               <span class="inline-flex items-center gap-1.5">
@@ -2318,8 +2446,8 @@
                 <span class="text-xs font-semibold whitespace-nowrap">${escapeHtml(p.name || '—')}</span>
               </span>
             </td>
-            <td class="py-2 px-2 text-center bg-aqua-50/40 font-bold text-navy-900"><span class="text-aqua-600">${p.attackPts}</span><span class="text-slate-400">/</span>${totalFail}</td>
-            <td class="py-2 px-2 text-center bg-aqua-50/40 font-extrabold text-aqua-700">${pct(p.attackPts, p.attacks)}</td>
+            <td class="py-2 px-2 text-center bg-aqua-50/40 font-bold text-navy-900"><span class="text-aqua-600">${decS}</span><span class="text-slate-400">/</span>${decF}</td>
+            <td class="py-2 px-2 text-center bg-aqua-50/40 font-extrabold text-aqua-700">${pct(decS, decS + decF)}</td>
             <td class="py-2 px-2 text-center bg-teal-50/40 font-bold text-teal-800">${p.attackShare}%</td>
             <td class="py-2 px-2 text-center bg-sky-50/40"><span class="font-bold text-sky-700">${p.centerS}</span><span class="text-slate-400">/</span>${p.centerF} <span class="text-[10px] text-sky-800">(${pct(p.centerS, p.centerS + p.centerF)})</span></td>
             <td class="py-2 px-2 text-center bg-indigo-50/40"><span class="font-bold text-indigo-700">${p.lineS}</span><span class="text-slate-400">/</span>${p.lineF} <span class="text-[10px] text-indigo-800">(${pct(p.lineS, p.lineS + p.lineF)})</span></td>
@@ -2336,8 +2464,8 @@
         foot.innerHTML = `
           <tr>
             <td class="py-2.5 px-3 sticky left-0 bg-slate-50">Total</td>
-            <td class="py-2.5 px-2 text-center bg-aqua-50">${tAtkPt}/${tAtk - tAtkPt}</td>
-            <td class="py-2.5 px-2 text-center bg-aqua-50 text-aqua-700">${pct(tAtkPt, tAtk)}</td>
+            <td class="py-2.5 px-2 text-center bg-aqua-50">${tcS + tlS}/${tcF + tlF}</td>
+            <td class="py-2.5 px-2 text-center bg-aqua-50 text-aqua-700">${pct(tcS + tlS, tcS + tlS + tcF + tlF)}</td>
             <td class="py-2.5 px-2 text-center bg-teal-50 text-teal-900">${tAtk > 0 ? '100%' : '0%'}</td>
             <td class="py-2.5 px-2 text-center">${tcS}/${tcF} (${pct(tcS, tcS + tcF)})</td>
             <td class="py-2.5 px-2 text-center">${tlS}/${tlF} (${pct(tlS, tlS + tlF)})</td>
@@ -2458,7 +2586,7 @@
         // KPI Strip
         const kpis = [
           { label: 'Score (Us - Opp)', value: `${sum.ourPts} - ${sum.oppPts}`, sub: sum.ourPts > sum.oppPts ? 'Leading' : sum.ourPts < sum.oppPts ? 'Trailing' : 'Even', color: 'text-navy-900' },
-          { label: 'Total Spikes (S/F)', value: `${sum.attackPts}/${sum.attacks - sum.attackPts} (${sum.killPct}%)`, sub: `Into Blk: ${sum.intoBlock} · Blk K/S/I: ${sum.blockKill}/${sum.blockSoft}/${sum.blockIneff}`, color: 'text-aqua-600' },
+          { label: 'Total Spikes (S/F)', value: `${sum.centerS + sum.lineS}/${sum.centerF + sum.lineF} (${sum.killPct}%)`, sub: `Into Blk: ${sum.intoBlock} (excl. from F) · Blk K/S/I: ${sum.blockKill}/${sum.blockSoft}/${sum.blockIneff}`, color: 'text-aqua-600' },
           { label: 'Center vs Line', value: `${sum.centerPct}% / ${sum.linePct}%`, sub: `C ${sum.centerS}/${sum.centerS + sum.centerF} · L ${sum.lineS}/${sum.lineS + sum.lineF}`, color: 'text-sky-700' },
           { label: 'Earned vs Given', value: `${sum.earnedPts} vs ${sum.givenPts}`, sub: `Given: E${sum.unfErr} S${sum.serveF} BP${sum.badPass} NC${sum.noCoverage}`, color: 'text-emerald-700' },
           { label: 'Breakdown Errors', value: `${sum.badPass + sum.noCoverage}`, sub: `Bad Pass ${sum.badPass} · No Cov ${sum.noCoverage}`, color: 'text-orange-700' }
@@ -2608,7 +2736,7 @@
               <td class="py-1.5 px-2 font-semibold text-navy-900 whitespace-nowrap">${escapeHtml(m.date)} · ${escapeHtml(m.name)}</td>
               <td class="py-1.5 px-2 text-center">${ps.centerS}/${ps.centerS + ps.centerF}</td>
               <td class="py-1.5 px-2 text-center">${ps.lineS}/${ps.lineS + ps.lineF}</td>
-              <td class="py-1.5 px-2 text-center font-bold text-aqua-700">${pct(ps.attackPts, ps.attacks)}</td>
+              <td class="py-1.5 px-2 text-center font-bold text-aqua-700">${pct(ps.centerS + ps.lineS, ps.centerS + ps.centerF + ps.lineS + ps.lineF)}</td>
               <td class="py-1.5 px-2 text-center">${ps.blockOk}/${ps.blockFail}</td>
               <td class="py-1.5 px-2 text-center">${ps.serveOk}/${ps.serveFail}</td>
               <td class="py-1.5 px-2 text-center font-extrabold ${ps.netImpact > 0 ? 'text-emerald-700' : ps.netImpact < 0 ? 'text-rose-600' : 'text-slate-500'}">${ps.netImpact > 0 ? '+' + ps.netImpact : ps.netImpact}</td>
@@ -2636,8 +2764,8 @@
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
             <div class="bg-teal-50 border border-teal-200 rounded-xl p-2.5 text-center">
               <div class="text-[10px] font-bold uppercase text-teal-800">Total Spikes</div>
-              <div class="text-lg font-extrabold text-teal-950 tabular-nums">${pStats.attackPts}/${pStats.attacks - pStats.attackPts}</div>
-              <div class="text-[10px] text-teal-800">Kill ${pct(pStats.attackPts, pStats.attacks)} · Share ${pStats.attackShare}%</div>
+              <div class="text-lg font-extrabold text-teal-950 tabular-nums">${pStats.centerS + pStats.lineS}/${pStats.centerF + pStats.lineF}</div>
+              <div class="text-[10px] text-teal-800">Kill ${pct(pStats.centerS + pStats.lineS, pStats.centerS + pStats.centerF + pStats.lineS + pStats.lineF)} · Share ${pStats.attackShare}%</div>
             </div>
             <div class="bg-sky-50 border border-sky-200 rounded-xl p-2.5 text-center">
               <div class="text-[10px] font-bold uppercase text-sky-700">Center</div>
@@ -3112,6 +3240,21 @@
         renderSyncStatus();
         showToast(e.target.checked ? 'Auto-Sync enabled (~2s debounce)' : 'Auto-Sync turned off');
       });
+      document.getElementById('refreshFromSheetBtn').addEventListener('click', () => loadFromSheet(null, false));
+      document.getElementById('saveRosterToSheetBtn').addEventListener('click', saveRosterToSheet);
+      document.getElementById('onboardCopyGsBtn').addEventListener('click', () => copyText(APPS_SCRIPT_CODE, 'Apps Script (Code.gs)'));
+      document.getElementById('onboardConnectBtn').addEventListener('click', () => {
+        const u = document.getElementById('onboardSheetUrl').value.trim();
+        loadFromSheet(u, false);
+      });
+      document.getElementById('onboardOfflineBtn').addEventListener('click', () => {
+        state.offlineMode = true;
+        saveState();
+        showOnboardingOverlay(false);
+        renderAll();
+        showToast('Offline mode active - add players & matches in Setup');
+      });
+
       document.getElementById('copyAppsScriptBtn').addEventListener('click', () => {
         copyText(APPS_SCRIPT_CODE, 'Apps Script (Code.gs)');
       });
@@ -3135,7 +3278,21 @@
       });
 
       try {
+        const params = (typeof window !== 'undefined' && window.location && window.location.search)
+          ? new URLSearchParams(window.location.search)
+          : null;
+        const sheetParam = params ? (params.get('sheet') || '').trim() : '';
         renderAll();
+        if (sheetParam) {
+          state.sheetSync.url = sheetParam;
+          state.offlineMode = false;
+          saveState();
+          loadFromSheet(sheetParam, false);
+        } else if (!getSyncUrl() && !state.offlineMode && state.roster.length === 0) {
+          showOnboardingOverlay(true);
+        } else if (getSyncUrl() && state.roster.length === 0) {
+          loadFromSheet(getSyncUrl(), true);
+        }
       } catch (err) {
         console.error('Catchball Tracker init recovery:', err);
         state = defaultState();
