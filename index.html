@@ -157,19 +157,19 @@
         </div>
         <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5">
           <button type="button" id="btnOppError" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
-            <span>+ Opp Error</span>
+            <span>Opp Error +1</span>
             <span class="text-[9px] font-semibold bg-white/20 px-1 py-0.5 rounded">Us</span>
           </button>
           <button type="button" id="btnPointConceded" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
-            <span>+ Pt Conceded</span>
+            <span>Pt Conceded -1</span>
             <span class="text-[9px] font-semibold bg-white/20 px-1 py-0.5 rounded">Opp</span>
           </button>
-          <button type="button" id="btnTeamBadPass" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
-            <span>+ Bad Pass</span>
+          <button type="button" id="btnTeamBadPass" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
+            <span>Bad Pass -1</span>
             <span class="text-[9px] font-semibold bg-white/20 px-1 py-0.5 rounded">Opp</span>
           </button>
-          <button type="button" id="btnTeamNoCov" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-fuchsia-700 hover:bg-fuchsia-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
-            <span>+ No Coverage</span>
+          <button type="button" id="btnTeamNoCov" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
+            <span>No Cov -1</span>
             <span class="text-[9px] font-semibold bg-white/20 px-1 py-0.5 rounded">Opp</span>
           </button>
         </div>
@@ -311,7 +311,7 @@
                 <th class="py-2.5 px-2 text-center font-bold bg-indigo-100/60">Line S/F (%)</th>
                 <th class="py-2.5 px-2 text-center font-bold bg-purple-50 text-purple-900">Into Blk</th>
                 <th class="py-2.5 px-2 text-center font-bold bg-blue-50 text-blue-900">Blk K/S/I</th>
-                <th class="py-2.5 px-2 text-center font-bold">Srv S/F</th>
+                <th class="py-2.5 px-2 text-center font-bold">Ace / Bad</th>
                 <th class="py-2.5 px-2 text-center font-bold">Unf. Err</th>
                 <th class="py-2.5 px-2 text-center font-bold bg-orange-50 text-orange-900">Bad Pass</th>
                 <th class="py-2.5 px-2 text-center font-bold bg-aqua-100/70">Net</th>
@@ -323,7 +323,7 @@
         </div>
       </div>
       <p class="text-[11px] text-slate-500 px-1">
-        <strong>Net Impact</strong> = Attack Pts + Blk Kill - Unf. Err - Serve F - Bad Pass. <strong>Into Blk</strong> (Blk'd) counts in <strong>Total Attacks &amp; Attack Share %</strong>, does <em>not</em> count as a Fail in <strong>Spikes S/F</strong> or <strong>Kill %</strong> (both strictly use Center+Line S / (S+F)), and does <em>not</em> double-count as Pt Conceded. <strong>Blk K/S/I</strong> = Kill (+1 pt) / Soft (0 pts) / Ineffective (0 pts).
+        <strong>Net Impact</strong> = Attack Pts + Blk Kill + Aces - Bad Srv - Unf. Err - Bad Pass. Legacy <em>Serve / Success</em> rows are neutral (non-scoring). <strong>Into Blk</strong> counts in <strong>Total Attacks &amp; Attack Share %</strong>, does <em>not</em> count as a Fail in <strong>Spikes S/F</strong> or <strong>Kill %</strong> (both strictly use Center+Line S / (S+F)), and does <em>not</em> double-count as Pt Conceded. <strong>Blk K/S/I</strong> = Kill (+1 pt) / Soft (0 pts) / Ineffective (0 pts).
       </p>
     </section>
 
@@ -353,13 +353,14 @@
             <thead>
               <tr>
                 <th rowspan="2" class="py-2.5 px-3 bg-ice-50 text-navy-900 font-bold border-b border-r border-slate-200 text-center w-16">Rot</th>
-                <th colspan="4" class="py-2 px-3 bg-slate-600 text-white font-bold text-center border-b border-r border-slate-500">Our points</th>
+                <th colspan="5" class="py-2 px-3 bg-slate-600 text-white font-bold text-center border-b border-r border-slate-500">Our points</th>
                 <th colspan="5" class="py-2 px-3 bg-aqua-100 text-navy-900 font-bold text-center border-b border-r border-aqua-200">Opponent Points</th>
                 <th colspan="2" class="py-2 px-3 bg-sky-100 text-navy-900 font-bold text-center border-b border-sky-200">Attack Split</th>
               </tr>
               <tr class="text-[11px] font-bold">
                 <th class="py-2 px-2 bg-slate-500 text-white text-center border-b border-slate-400">Attack Pts</th>
                 <th class="py-2 px-2 bg-slate-500 text-white text-center border-b border-slate-400">Block Pts</th>
+                <th class="py-2 px-2 bg-emerald-600 text-white text-center border-b border-emerald-500">Aces</th>
                 <th class="py-2 px-2 bg-slate-500 text-white text-center border-b border-slate-400">Opp Error</th>
                 <th class="py-2 px-2 bg-slate-700 text-white text-center border-b border-r border-slate-600">Subtotal</th>
                 <th class="py-2 px-2 bg-aqua-200/80 text-navy-900 text-center border-b border-aqua-200">Pt Conc.</th>
@@ -590,6 +591,9 @@
             <button type="button" id="saveRosterToSheetBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-ice-100 hover:bg-ice-200 text-navy-900 border border-ice-200 text-xs font-bold">
               Save Roster to Sheet
             </button>
+            <a href="https://docs.google.com/spreadsheets/d/1RuL_cenB_ef1X4IGZ9VgNDGABuTCX3dfdO6ycMI7KtU/copy" target="_blank" rel="noopener noreferrer" class="tap-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+              Make a Copy of Template Sheet ↗
+            </a>
             <button type="button" id="copyAppsScriptBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold">
               Copy Apps Script Code (Code.gs)
             </button>
@@ -830,14 +834,19 @@
       </div>
 
       <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-bold text-navy-900">Setting up a new team sheet?</span>
-          <button type="button" id="onboardCopyGsBtn" class="tap-btn px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
-            Copy Code.gs
-          </button>
+          <div class="flex items-center gap-1.5">
+            <a href="https://docs.google.com/spreadsheets/d/1RuL_cenB_ef1X4IGZ9VgNDGABuTCX3dfdO6ycMI7KtU/copy" target="_blank" rel="noopener noreferrer" class="tap-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm">
+              Make a Copy of Template Sheet ↗
+            </a>
+            <button type="button" id="onboardCopyGsBtn" class="tap-btn px-2.5 py-1 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-[11px] font-bold">
+              Copy Code.gs
+            </button>
+          </div>
         </div>
         <ol class="list-decimal list-inside space-y-0.5 text-[11px] text-slate-600 leading-relaxed">
-          <li>Create a Google Sheet with tabs <strong>Roster</strong>, <strong>Matches</strong>, and <strong>Match Log</strong>.</li>
+          <li>Click <strong>Make a Copy of Template Sheet</strong> above to fork a blank sheet with <strong>Roster</strong>, <strong>Matches</strong>, and <strong>Match Log</strong>.</li>
           <li>Open <strong>Extensions → Apps Script</strong>, paste <strong>Code.gs</strong>, and click <strong>Save</strong>.</li>
           <li>Click <strong>Deploy → New deployment → Web app</strong> (<strong>Execute as: Me</strong>, <strong>Who has access: Anyone</strong>).</li>
           <li>Paste the <code class="bg-white border border-slate-200 px-1 rounded">/exec</code> URL above (or bookmark <code class="bg-white border border-slate-200 px-1 rounded">?sheet=URL</code> to share with coaches).</li>
@@ -1768,8 +1777,9 @@
               row.blockIneff += 1;
             }
           } else if (ev.statType === 'Serve') {
-            if (ev.outcome === 'Success') row.serveOk += 1;
-            else row.serveFail += 1;
+            if (ev.outcome === 'Ace') row.serveOk += 1;
+            else if (ev.outcome === 'Fail') row.serveFail += 1;
+            // Legacy 'Success' treated as neutral (non-scoring)
           } else if (ev.statType === 'Unforced Error') {
             row.unfErr += 1;
           } else if (ev.statType === 'Bad Pass') {
@@ -1783,7 +1793,7 @@
           row.blockOk = row.blockKill;
           row.blockFail = row.blockIneff;
           row.attackShare = teamTotalAttacks ? Math.round((row.attacks / teamTotalAttacks) * 100) : 0;
-          row.netImpact = row.attackPts + row.blockKill - row.unfErr - row.serveFail - row.badPass;
+          row.netImpact = row.attackPts + row.blockKill + row.serveOk - row.unfErr - row.serveFail - row.badPass;
         });
 
         return Array.from(map.values());
@@ -1793,7 +1803,7 @@
         const rows = {};
         for (let r = 1; r <= 6; r++) {
           rows[r] = {
-            rotation: r, attackPts: 0, blockPts: 0, oppErr: 0, ourTotal: 0,
+            rotation: r, attackPts: 0, blockPts: 0, aces: 0, oppErr: 0, ourTotal: 0,
             ptConceded: 0, unfErr: 0, badPass: 0, noCoverage: 0, oppTotal: 0,
             centerS: 0, centerF: 0, lineS: 0, lineF: 0
           };
@@ -1812,6 +1822,7 @@
               if (isSuccess) rows[r].lineS += 1; else rows[r].lineF += 1;
             }
           } else if (ev.statType === 'Block' && (ev.outcome === 'Kill' || ev.outcome === 'Success')) rows[r].blockPts += 1;
+          else if (ev.statType === 'Serve' && ev.outcome === 'Ace') rows[r].aces += 1;
           else if (ev.statType === 'Opponent Error') rows[r].oppErr += 1;
           else if (ev.statType === 'Point Conceded') rows[r].ptConceded += 1;
           else if (ev.statType === 'Unforced Error') rows[r].unfErr += 1;
@@ -1821,7 +1832,7 @@
         });
 
         for (let r = 1; r <= 6; r++) {
-          rows[r].ourTotal = rows[r].attackPts + rows[r].blockPts + rows[r].oppErr;
+          rows[r].ourTotal = rows[r].attackPts + rows[r].blockPts + rows[r].aces + rows[r].oppErr;
           rows[r].oppTotal = rows[r].ptConceded + rows[r].unfErr + rows[r].badPass + rows[r].noCoverage;
         }
         return rows;
@@ -1845,7 +1856,9 @@
             else if (ev.outcome === 'Soft') { blockSoft++; }
             else { blockF++; blockIneff++; }
           } else if (ev.statType === 'Serve') {
-            if (isSuccess) serveS++; else serveF++;
+            if (ev.outcome === 'Ace') serveS++;
+            else if (ev.outcome === 'Fail') serveF++;
+            // Legacy 'Success' treated as neutral (non-scoring)
           } else if (ev.statType === 'Opponent Error') oppErr++;
           else if (ev.statType === 'Point Conceded') ptConceded++;
           else if (ev.statType === 'Unforced Error') unfErr++;
@@ -1853,7 +1866,7 @@
           else if (ev.statType === 'No Coverage') noCoverage++;
         });
 
-        const earnedPts = attackPts + blockS;
+        const earnedPts = attackPts + blockS + serveS;
         const givenPts = unfErr + serveF + badPass + noCoverage;
         const ourPts = earnedPts + oppErr;
         const oppPts = ptConceded + unfErr + badPass + noCoverage + (countServeAsUnf ? serveF : 0);
@@ -1927,7 +1940,7 @@
       }
 
       function buildPlayerExport(events) {
-        const headers = ['Player #', 'Name', 'Center S', 'Center F', 'Center %', 'Line S', 'Line F', 'Line %', 'Into Block', 'Total Attacks', 'Attack Pts', 'Total Spikes S/F', 'Kill %', 'Attack Share %', 'Blk Kill', 'Blk Soft', 'Blk Ineff', 'Serve S', 'Serve F', 'Unf. Err', 'Bad Pass', 'Net Impact'];
+        const headers = ['Player #', 'Name', 'Center S', 'Center F', 'Center %', 'Line S', 'Line F', 'Line %', 'Into Block', 'Total Attacks', 'Attack Pts', 'Total Spikes S/F', 'Kill %', 'Attack Share %', 'Blk Kill', 'Blk Soft', 'Blk Ineff', 'Aces', 'Serve F', 'Unf. Err', 'Bad Pass', 'Net Impact'];
         const rows = computePlayerStats(events).map(p => [
           p.number, p.name, p.centerS, p.centerF, pct(p.centerS, p.centerS + p.centerF),
           p.lineS, p.lineF, pct(p.lineS, p.lineS + p.lineF),
@@ -1938,13 +1951,13 @@
       }
 
       function buildRotationExport(events) {
-        const headers = ['Rotation', 'Attack Pts', 'Block Pts', 'Opponent Error', 'Total Our Pts', 'Point Conceded', 'Unf. Err', 'Bad Pass', 'No Coverage', 'Total Opp Pts', 'Center %', 'Line %'];
+        const headers = ['Rotation', 'Attack Pts', 'Block Pts', 'Aces', 'Opponent Error', 'Total Our Pts', 'Point Conceded', 'Unf. Err', 'Bad Pass', 'No Coverage', 'Total Opp Pts', 'Center %', 'Line %'];
         const rotMap = computeRotationStats(events);
         const rows = [];
         for (let r = 1; r <= 6; r++) {
           const x = rotMap[r];
           rows.push([
-            r, x.attackPts, x.blockPts, x.oppErr, x.ourTotal, x.ptConceded, x.unfErr, x.badPass, x.noCoverage, x.oppTotal,
+            r, x.attackPts, x.blockPts, x.aces, x.oppErr, x.ourTotal, x.ptConceded, x.unfErr, x.badPass, x.noCoverage, x.oppTotal,
             pct(x.centerS, x.centerS + x.centerF), pct(x.lineS, x.lineS + x.lineF)
           ]);
         }
@@ -2018,52 +2031,64 @@
         header.appendChild(left);
         header.appendChild(right);
 
-        // 4 Attack Placement Buttons row + 5 Secondary Buttons row
-        const atkRow = document.createElement('div');
-        atkRow.className = 'grid grid-cols-5 gap-1';
-
-        const atkActions = [
-          { label: 'Ctr ✓', sub: 'Atk Pt', cls: 'bg-sky-600 hover:bg-sky-700 text-white', zone: 'Center', outcome: 'Success', toast: 'Center Attack ✓' },
-          { label: 'Ctr ✗', sub: 'Fail', cls: 'bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200', zone: 'Center', outcome: 'Fail', toast: 'Center Attack ✗' },
-          { label: 'Line ✓', sub: 'Atk Pt', cls: 'bg-indigo-600 hover:bg-indigo-700 text-white', zone: 'Line', outcome: 'Success', toast: 'Line Attack ✓' },
-          { label: 'Line ✗', sub: 'Fail', cls: 'bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200', zone: 'Line', outcome: 'Fail', toast: 'Line Attack ✗' },
-          { label: "Blk'd", sub: 'Into Blk', cls: 'bg-purple-600 hover:bg-purple-700 text-white', zone: 'Blocked', outcome: 'Blocked', toast: 'Attack Blocked (Attempt)' }
+        // Row 1: Points Won (+1, green)
+        const winRow = document.createElement('div');
+        winRow.className = 'grid grid-cols-4 gap-1';
+        const winActions = [
+          { label: 'Ctr +1', sub: 'Atk Pt', cls: 'bg-emerald-600 hover:bg-emerald-700 text-white', stat: 'Attack', zone: 'Center', outcome: 'Success', toast: 'Center Attack +1' },
+          { label: 'Line +1', sub: 'Atk Pt', cls: 'bg-emerald-600 hover:bg-emerald-700 text-white', stat: 'Attack', zone: 'Line', outcome: 'Success', toast: 'Line Attack +1' },
+          { label: 'Kill Blk +1', sub: 'Block', cls: 'bg-emerald-700 hover:bg-emerald-800 text-white', stat: 'Block', zone: '', outcome: 'Kill', toast: 'Kill Block +1' },
+          { label: 'Ace +1', sub: 'Serve', cls: 'bg-teal-600 hover:bg-teal-700 text-white', stat: 'Serve', zone: '', outcome: 'Ace', toast: 'Service Ace +1' }
         ];
-
-        atkActions.forEach(a => {
+        winActions.forEach(a => {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = `tap-btn min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center leading-tight shadow-sm ${a.cls}`;
           b.innerHTML = `<span class="text-[11px] font-extrabold">${a.label}</span><span class="text-[9px] opacity-85 font-semibold">${a.sub}</span>`;
-          b.addEventListener('click', () => logEvent(player.number, 'Attack', a.zone, a.outcome, a.toast));
-          atkRow.appendChild(b);
+          b.addEventListener('click', () => logEvent(player.number, a.stat, a.zone, a.outcome, a.toast));
+          winRow.appendChild(b);
         });
 
-        const secRow = document.createElement('div');
-        secRow.className = 'grid grid-cols-7 gap-1';
-
-        const secActions = [
-          { label: 'Blk K', sub: '+1 Pt', cls: 'bg-blue-600 hover:bg-blue-700 text-white', stat: 'Block', outcome: 'Kill', toast: 'Kill Block (+1 Pt)' },
-          { label: 'Blk S', sub: 'Soft', cls: 'bg-blue-100 hover:bg-blue-200 text-blue-900 border border-blue-200', stat: 'Block', outcome: 'Soft', toast: 'Soft Block (0 Pt)' },
-          { label: 'Blk F', sub: 'Ineff', cls: 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200', stat: 'Block', outcome: 'Ineffective', toast: 'Ineffective Block' },
-          { label: 'Srv ✓', sub: 'Good', cls: 'bg-emerald-600 hover:bg-emerald-700 text-white', stat: 'Serve', outcome: 'Success', toast: 'Good Serve' },
-          { label: 'Srv ✗', sub: 'Err', cls: 'bg-amber-500 hover:bg-amber-600 text-white', stat: 'Serve', outcome: 'Fail', toast: 'Failed Serve' },
-          { label: 'Unf.E', sub: 'Opp', cls: 'bg-rose-600 hover:bg-rose-700 text-white', stat: 'Unforced Error', outcome: 'Error', toast: 'Unforced Error' },
-          { label: 'Bad P', sub: 'Opp', cls: 'bg-orange-600 hover:bg-orange-700 text-white', stat: 'Bad Pass', outcome: 'Point Lost', toast: 'Bad Pass' }
+        // Row 2: Tracked Stats / No Score Impact (neutral, muted/slate/purple/amber)
+        const neutralRow = document.createElement('div');
+        neutralRow.className = 'grid grid-cols-5 gap-1';
+        const neutralActions = [
+          { label: 'Ctr ✗', sub: 'Fail', cls: 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300', stat: 'Attack', zone: 'Center', outcome: 'Fail', toast: 'Center Attack ✗' },
+          { label: 'Line ✗', sub: 'Fail', cls: 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300', stat: 'Attack', zone: 'Line', outcome: 'Fail', toast: 'Line Attack ✗' },
+          { label: 'Into Blk', sub: 'Attempt', cls: 'bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300', stat: 'Attack', zone: 'Blocked', outcome: 'Blocked', toast: 'Into Block (Attempt)' },
+          { label: 'Soft Blk', sub: 'Touch', cls: 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300', stat: 'Block', zone: '', outcome: 'Soft', toast: 'Soft Block' },
+          { label: 'Ineff. Blk', sub: 'Missed', cls: 'bg-slate-200 hover:bg-slate-300 text-slate-700 border border-slate-300', stat: 'Block', zone: '', outcome: 'Ineffective', toast: 'Ineffective Block' }
         ];
-
-        secActions.forEach(a => {
+        neutralActions.forEach(a => {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = `tap-btn min-h-[42px] px-0.5 py-1 rounded-xl flex flex-col items-center justify-center leading-tight shadow-sm ${a.cls}`;
-          b.innerHTML = `<span class="text-[11px] font-extrabold">${a.label}</span><span class="text-[9px] opacity-85 font-medium">${a.sub}</span>`;
-          b.addEventListener('click', () => logEvent(player.number, a.stat, '', a.outcome, a.toast));
-          secRow.appendChild(b);
+          b.className = `tap-btn min-h-[42px] px-0.5 py-1 rounded-xl flex flex-col items-center justify-center leading-tight ${a.cls}`;
+          b.innerHTML = `<span class="text-[11px] font-extrabold">${a.label}</span><span class="text-[9px] opacity-80 font-medium">${a.sub}</span>`;
+          b.addEventListener('click', () => logEvent(player.number, a.stat, a.zone, a.outcome, a.toast));
+          neutralRow.appendChild(b);
+        });
+
+        // Row 3: Points Lost (-1, red)
+        const lossRow = document.createElement('div');
+        lossRow.className = 'grid grid-cols-3 gap-1';
+        const lossActions = [
+          { label: 'Bad Srv -1', sub: 'Serve Err', cls: 'bg-rose-600 hover:bg-rose-700 text-white', stat: 'Serve', zone: '', outcome: 'Fail', toast: 'Bad Serve -1' },
+          { label: 'Unf. Err -1', sub: 'Error', cls: 'bg-rose-700 hover:bg-rose-800 text-white', stat: 'Unforced Error', zone: '', outcome: 'Error', toast: 'Unforced Error -1' },
+          { label: 'Bad Pass -1', sub: 'Lost Pt', cls: 'bg-red-700 hover:bg-red-800 text-white', stat: 'Bad Pass', zone: '', outcome: 'Point Lost', toast: 'Bad Pass -1' }
+        ];
+        lossActions.forEach(a => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `tap-btn min-h-[42px] px-1 py-1 rounded-xl flex flex-col items-center justify-center leading-tight shadow-sm ${a.cls}`;
+          b.innerHTML = `<span class="text-[11px] font-extrabold">${a.label}</span><span class="text-[9px] opacity-85 font-semibold">${a.sub}</span>`;
+          b.addEventListener('click', () => logEvent(player.number, a.stat, a.zone, a.outcome, a.toast));
+          lossRow.appendChild(b);
         });
 
         card.appendChild(header);
-        card.appendChild(atkRow);
-        card.appendChild(secRow);
+        card.appendChild(winRow);
+        card.appendChild(neutralRow);
+        card.appendChild(lossRow);
         return card;
       }
 
@@ -2494,7 +2519,7 @@
         const foot = document.getElementById('rotStatsFoot');
         body.innerHTML = '';
 
-        let tAtk = 0, tBlk = 0, tOppErr = 0, tOur = 0, tCon = 0, tUnf = 0, tBp = 0, tNc = 0, tOpp = 0;
+        let tAtk = 0, tBlk = 0, tAce = 0, tOppErr = 0, tOur = 0, tCon = 0, tUnf = 0, tBp = 0, tNc = 0, tOpp = 0;
         let tcS = 0, tcF = 0, tlS = 0, tlF = 0;
         let maxAbs = 1;
         for (let r = 1; r <= 6; r++) maxAbs = Math.max(maxAbs, Math.abs(rotMap[r].ourTotal - rotMap[r].oppTotal));
@@ -2504,7 +2529,7 @@
 
         for (let r = 1; r <= 6; r++) {
           const x = rotMap[r];
-          tAtk += x.attackPts; tBlk += x.blockPts; tOppErr += x.oppErr; tOur += x.ourTotal;
+          tAtk += x.attackPts; tBlk += x.blockPts; tAce += x.aces; tOppErr += x.oppErr; tOur += x.ourTotal;
           tCon += x.ptConceded; tUnf += x.unfErr; tBp += x.badPass; tNc += x.noCoverage; tOpp += x.oppTotal;
           tcS += x.centerS; tcF += x.centerF; tlS += x.lineS; tlF += x.lineF;
 
@@ -2515,6 +2540,7 @@
             <td class="py-2.5 px-3 text-center font-extrabold text-navy-900 border-r border-slate-200">${r}${isCurrent ? '<span class="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-aqua-500 align-middle"></span>' : ''}</td>
             <td class="py-2.5 px-2 text-center font-semibold">${x.attackPts}</td>
             <td class="py-2.5 px-2 text-center font-semibold">${x.blockPts}</td>
+            <td class="py-2.5 px-2 text-center font-semibold text-emerald-700">${x.aces}</td>
             <td class="py-2.5 px-2 text-center font-semibold">${x.oppErr}</td>
             <td class="py-2.5 px-2 text-center font-extrabold bg-slate-100 border-r border-slate-200">${x.ourTotal}</td>
             <td class="py-2.5 px-2 text-center font-semibold bg-aqua-50/50">${x.ptConceded}</td>
@@ -2544,6 +2570,7 @@
             <td class="py-2.5 px-3 text-center border-r border-slate-200">Total</td>
             <td class="py-2.5 px-2 text-center">${tAtk}</td>
             <td class="py-2.5 px-2 text-center">${tBlk}</td>
+            <td class="py-2.5 px-2 text-center text-emerald-700">${tAce}</td>
             <td class="py-2.5 px-2 text-center">${tOppErr}</td>
             <td class="py-2.5 px-2 text-center bg-slate-200 border-r border-slate-300">${tOur}</td>
             <td class="py-2.5 px-2 text-center bg-aqua-100/60">${tCon}</td>
@@ -2627,7 +2654,7 @@
           }
 
           const egRatio = sum.givenPts > 0 ? (sum.earnedPts / sum.givenPts).toFixed(2) + 'x' : (sum.earnedPts > 0 ? `${sum.earnedPts}:0` : '0:0');
-          points.push(`<strong>Earned vs. Given Points:</strong> <strong>${sum.earnedPts}</strong> earned (Attack + Block) vs. <strong>${sum.givenPts}</strong> given (${egRatio} ratio).`);
+          points.push(`<strong>Earned vs. Given Points:</strong> <strong>${sum.earnedPts}</strong> earned (Attack + Block + Aces) vs. <strong>${sum.givenPts}</strong> given (${egRatio} ratio).`);
 
           const errSources = [
             { name: 'Bad Pass', count: sum.badPass },
@@ -2803,7 +2830,7 @@
                   <th class="py-1.5 px-2 text-center">Line</th>
                   <th class="py-1.5 px-2 text-center">Kill %</th>
                   <th class="py-1.5 px-2 text-center">Blk S/F</th>
-                  <th class="py-1.5 px-2 text-center">Srv S/F</th>
+                  <th class="py-1.5 px-2 text-center">Ace / Bad</th>
                   <th class="py-1.5 px-2 text-center">Net</th>
                 </tr>
               </thead>
