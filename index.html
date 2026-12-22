@@ -146,9 +146,13 @@
           <span id="logRotScorePill" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg tabular-nums">
             This rot: 0 - 0
           </span>
-          <span class="inline-flex items-center gap-1 text-xs font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg">
-            <span>Server:</span>
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg tabular-nums">
+            <span>Serving:</span>
             <span id="logServerName">Unassigned</span>
+            <span id="logServeStreakBadge" class="hidden px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold">Streak: 0</span>
+          </span>
+          <span id="logSubsBadge" class="inline-flex items-center gap-1 text-xs font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg tabular-nums">
+            Subs: 0
           </span>
           <button type="button" id="logSyncNowBtn" title="Sync active match to Google Sheet" class="tap-btn inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1 rounded-lg">
             <span id="logSyncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
@@ -314,6 +318,8 @@
                 <th class="py-2.5 px-2 text-center font-bold">Ace / Bad</th>
                 <th class="py-2.5 px-2 text-center font-bold">Unf. Err</th>
                 <th class="py-2.5 px-2 text-center font-bold bg-orange-50 text-orange-900">Bad Pass</th>
+                <th class="py-2.5 px-2 text-center font-bold bg-red-50 text-red-900">No Cov</th>
+                <th class="py-2.5 px-2 text-center font-bold bg-teal-50 text-teal-900">Best Run</th>
                 <th class="py-2.5 px-2 text-center font-bold bg-aqua-100/70">Net</th>
               </tr>
             </thead>
@@ -323,7 +329,7 @@
         </div>
       </div>
       <p class="text-[11px] text-slate-500 px-1">
-        <strong>Net Impact</strong> = Attack Pts + Blk Kill + Aces - Bad Srv - Unf. Err - Bad Pass. Legacy <em>Serve / Success</em> rows are neutral (non-scoring). <strong>Into Blk</strong> counts in <strong>Total Attacks &amp; Attack Share %</strong>, does <em>not</em> count as a Fail in <strong>Spikes S/F</strong> or <strong>Kill %</strong> (both strictly use Center+Line S / (S+F)), and does <em>not</em> double-count as Pt Conceded. <strong>Blk K/S/I</strong> = Kill (+1 pt) / Soft (0 pts) / Ineffective (0 pts).
+        <strong>Net Impact</strong> = Attack Pts + Blk Kill + Aces - Bad Srv - Unf. Err - Bad Pass - No Cov. <strong>Best Run</strong> = max consecutive team points won while serving. Legacy <em>Serve / Success</em> rows are neutral (non-scoring). <strong>Into Blk</strong> counts in <strong>Total Attacks &amp; Attack Share %</strong>, does <em>not</em> count as a Fail in <strong>Spikes S/F</strong> or <strong>Kill %</strong> (both strictly use Center+Line S / (S+F)), and does <em>not</em> double-count as Pt Conceded. <strong>Blk K/S/I</strong> = Kill (+1 pt) / Soft (0 pts) / Ineffective (0 pts).
       </p>
     </section>
 
@@ -354,7 +360,7 @@
               <tr>
                 <th rowspan="2" class="py-2.5 px-3 bg-ice-50 text-navy-900 font-bold border-b border-r border-slate-200 text-center w-16">Rot</th>
                 <th colspan="5" class="py-2 px-3 bg-slate-600 text-white font-bold text-center border-b border-r border-slate-500">Our points</th>
-                <th colspan="5" class="py-2 px-3 bg-aqua-100 text-navy-900 font-bold text-center border-b border-r border-aqua-200">Opponent Points</th>
+                <th colspan="6" class="py-2 px-3 bg-aqua-100 text-navy-900 font-bold text-center border-b border-r border-aqua-200">Opponent Points</th>
                 <th colspan="2" class="py-2 px-3 bg-sky-100 text-navy-900 font-bold text-center border-b border-sky-200">Attack Split</th>
               </tr>
               <tr class="text-[11px] font-bold">
@@ -365,6 +371,7 @@
                 <th class="py-2 px-2 bg-slate-700 text-white text-center border-b border-r border-slate-600">Subtotal</th>
                 <th class="py-2 px-2 bg-aqua-200/80 text-navy-900 text-center border-b border-aqua-200">Pt Conc.</th>
                 <th class="py-2 px-2 bg-aqua-200/80 text-navy-900 text-center border-b border-aqua-200">Unf. Err</th>
+                <th class="py-2 px-2 bg-rose-100 text-rose-900 text-center border-b border-rose-200">Bad Serve</th>
                 <th class="py-2 px-2 bg-orange-100 text-orange-900 text-center border-b border-orange-200">Bad Pass</th>
                 <th class="py-2 px-2 bg-fuchsia-100 text-fuchsia-900 text-center border-b border-fuchsia-200">No Cov.</th>
                 <th class="py-2 px-2 bg-aqua-500 text-white text-center border-b border-r border-aqua-600">Subtotal</th>
@@ -668,8 +675,8 @@
             <label class="flex items-start gap-2.5 cursor-pointer select-none">
               <input id="toggleServeAsUnf" type="checkbox" class="mt-0.5 w-4 h-4 accent-aqua-600 rounded" />
               <div>
-                <div class="text-xs font-bold text-slate-800">Count Failed Serves as Opponent Unf. Err</div>
-                <div class="text-[11px] text-slate-500">When enabled, each failed serve also adds +1 to Opponent Unforced Errors in the Rotation table and scoreboard.</div>
+                <div class="text-xs font-bold text-slate-800">Bad Serve always adds +1 Opponent Point</div>
+                <div class="text-[11px] text-slate-500">Each <strong>Bad Srv -1</strong> is tracked in its own <strong>Bad Serve</strong> column under Opponent Points (never double-counted). Optional: also label it under Unf. Err in older CSV workflows.</div>
               </div>
             </label>
           </div>
@@ -1597,6 +1604,31 @@
           }
         }
         lineup[startZone] = newVal;
+        if (oldVal && newVal) {
+          const liveZone = ((Number(startZone) - (Number(state.activeRotation) - 1) + 5) % 6) + 1;
+          const inName = getPlayerName(newVal) || '';
+          const outName = getPlayerName(oldVal) || '';
+          state.events.push({
+            id: makeId(),
+            timestamp: new Date().toISOString(),
+            date: state.matchDate || getTodayISO(),
+            match: state.matchName || 'Match',
+            tier: state.matchTier || 'Friendly',
+            set: Number(setNum),
+            rotation: Number(state.activeRotation),
+            player: newVal,
+            playerName: inName,
+            statType: 'Substitution',
+            zone: `Z${liveZone}`,
+            outcome: `In: #${newVal}${inName ? ' ' + inName : ''} / Out: #${oldVal}${outName ? ' ' + outName : ''}`,
+            _subMeta: { set: Number(setNum), startZone: Number(startZone), oldVal, newVal }
+          });
+          saveState();
+          renderAll();
+          showToast(`Sub (Z${liveZone}): In #${newVal} / Out #${oldVal}`, 'success');
+          scheduleAutoSync();
+          return;
+        }
         saveState();
         renderAll();
         if (newVal) showToast(`Assigned ${formatPlayerShort(newVal)} to Zone ${startZone}`, 'success');
@@ -1699,6 +1731,17 @@
       function undoLast() {
         if (state.events.length === 0) return;
         const removed = state.events.pop();
+        if (removed.statType === 'Substitution' && removed._subMeta) {
+          const m = removed._subMeta;
+          if (state.lineups[m.set]) {
+            state.lineups[m.set][m.startZone] = m.oldVal;
+          }
+          saveState();
+          renderAll();
+          showToast(`Undid Sub: Restored #${m.oldVal} (Z${m.startZone})`);
+          scheduleAutoSync();
+          return;
+        }
         saveState();
         renderAll();
         const who = removed.player === 'Team' ? 'Team' : formatPlayerShort(removed.player);
@@ -1726,6 +1769,71 @@
         });
       }
 
+
+      function computeServeStreaks(events) {
+        const bestRunByPlayer = {};
+        let bestOverall = { player: '', name: '', run: 0 };
+        let currentStreak = 0;
+        let currentServer = '';
+        let lastKey = '';
+
+        events.forEach(ev => {
+          if (ev.statType === 'Substitution') return;
+          const isOurPt =
+            (ev.statType === 'Attack' && (ev.outcome === 'Success' || ev.outcome === 'Point')) ||
+            (ev.statType === 'Block' && (ev.outcome === 'Kill' || ev.outcome === 'Success')) ||
+            (ev.statType === 'Serve' && ev.outcome === 'Ace') ||
+            ev.statType === 'Opponent Error';
+          const isOppPt =
+            (ev.statType === 'Serve' && ev.outcome === 'Fail') ||
+            ev.statType === 'Unforced Error' ||
+            ev.statType === 'Bad Pass' ||
+            ev.statType === 'No Coverage' ||
+            ev.statType === 'Point Conceded';
+
+          if (!isOurPt && !isOppPt) return;
+
+          // Determine active server for this event's match/set/rotation
+          const key = `${ev.date || ''}|${ev.match || ''}|S${ev.set}|R${ev.rotation}`;
+          if (key !== lastKey) {
+            currentStreak = 0;
+            lastKey = key;
+          }
+
+          let srvNum = '';
+          if (ev.statType === 'Serve' && ev.player && ev.player !== 'Team') {
+            srvNum = String(ev.player);
+          } else {
+            try {
+              const cm = (typeof getActiveCourtMap === 'function') ? getActiveCourtMap(Number(ev.set) || 1, Number(ev.rotation) || 1) : {};
+              if (cm && cm[1]) srvNum = String(cm[1]);
+            } catch (e) {}
+          }
+          if (!srvNum && currentServer) srvNum = currentServer;
+          currentServer = srvNum;
+
+          if (isOurPt) {
+            currentStreak += 1;
+            if (srvNum) {
+              if (!bestRunByPlayer[srvNum] || currentStreak > bestRunByPlayer[srvNum]) {
+                bestRunByPlayer[srvNum] = currentStreak;
+              }
+              if (currentStreak > bestOverall.run) {
+                bestOverall = {
+                  player: srvNum,
+                  name: (typeof getPlayerName === 'function' ? getPlayerName(srvNum) : '') || ev.playerName || '',
+                  run: currentStreak
+                };
+              }
+            }
+          } else if (isOppPt) {
+            currentStreak = 0;
+          }
+        });
+
+        return { currentStreak, currentServer, bestRunByPlayer, bestOverall };
+      }
+
       function emptyPlayerStat(number, name) {
         return {
           number, name: name || '',
@@ -1737,7 +1845,7 @@
           blockKill: 0, blockSoft: 0, blockIneff: 0,
           blockOk: 0, blockFail: 0,
           serveOk: 0, serveFail: 0,
-          unfErr: 0, badPass: 0, noCoverage: 0, netImpact: 0
+          unfErr: 0, badPass: 0, noCoverage: 0, bestServeRun: 0, netImpact: 0
         };
       }
 
@@ -1789,11 +1897,13 @@
           }
         });
 
+        const streaks = computeServeStreaks(events);
         map.forEach(row => {
           row.blockOk = row.blockKill;
           row.blockFail = row.blockIneff;
+          row.bestServeRun = streaks.bestRunByPlayer[String(row.number)] || 0;
           row.attackShare = teamTotalAttacks ? Math.round((row.attacks / teamTotalAttacks) * 100) : 0;
-          row.netImpact = row.attackPts + row.blockKill + row.serveOk - row.unfErr - row.serveFail - row.badPass;
+          row.netImpact = row.attackPts + row.blockKill + row.serveOk - row.unfErr - row.serveFail - row.badPass - row.noCoverage;
         });
 
         return Array.from(map.values());
@@ -1804,7 +1914,7 @@
         for (let r = 1; r <= 6; r++) {
           rows[r] = {
             rotation: r, attackPts: 0, blockPts: 0, aces: 0, oppErr: 0, ourTotal: 0,
-            ptConceded: 0, unfErr: 0, badPass: 0, noCoverage: 0, oppTotal: 0,
+            ptConceded: 0, unfErr: 0, badServe: 0, badPass: 0, noCoverage: 0, oppTotal: 0,
             centerS: 0, centerF: 0, lineS: 0, lineF: 0
           };
         }
@@ -1828,12 +1938,12 @@
           else if (ev.statType === 'Unforced Error') rows[r].unfErr += 1;
           else if (ev.statType === 'Bad Pass') rows[r].badPass += 1;
           else if (ev.statType === 'No Coverage') rows[r].noCoverage += 1;
-          else if (ev.statType === 'Serve' && ev.outcome === 'Fail' && countServeAsUnf) rows[r].unfErr += 1;
+          else if (ev.statType === 'Serve' && ev.outcome === 'Fail') rows[r].badServe += 1;
         });
 
         for (let r = 1; r <= 6; r++) {
           rows[r].ourTotal = rows[r].attackPts + rows[r].blockPts + rows[r].aces + rows[r].oppErr;
-          rows[r].oppTotal = rows[r].ptConceded + rows[r].unfErr + rows[r].badPass + rows[r].noCoverage;
+          rows[r].oppTotal = rows[r].ptConceded + rows[r].unfErr + rows[r].badServe + rows[r].badPass + rows[r].noCoverage;
         }
         return rows;
       }
@@ -1869,7 +1979,7 @@
         const earnedPts = attackPts + blockS + serveS;
         const givenPts = unfErr + serveF + badPass + noCoverage;
         const ourPts = earnedPts + oppErr;
-        const oppPts = ptConceded + unfErr + badPass + noCoverage + (countServeAsUnf ? serveF : 0);
+        const oppPts = ptConceded + unfErr + serveF + badPass + noCoverage;
 
         return {
           attackPts, attacks, centerS, centerF, lineS, lineF,
@@ -1940,24 +2050,24 @@
       }
 
       function buildPlayerExport(events) {
-        const headers = ['Player #', 'Name', 'Center S', 'Center F', 'Center %', 'Line S', 'Line F', 'Line %', 'Into Block', 'Total Attacks', 'Attack Pts', 'Total Spikes S/F', 'Kill %', 'Attack Share %', 'Blk Kill', 'Blk Soft', 'Blk Ineff', 'Aces', 'Serve F', 'Unf. Err', 'Bad Pass', 'Net Impact'];
+        const headers = ['Player #', 'Name', 'Center S', 'Center F', 'Center %', 'Line S', 'Line F', 'Line %', 'Into Block', 'Total Attacks', 'Attack Pts', 'Total Spikes S/F', 'Kill %', 'Attack Share %', 'Blk Kill', 'Blk Soft', 'Blk Ineff', 'Aces', 'Serve F', 'Unf. Err', 'Bad Pass', 'No Cov', 'Best Serve Run', 'Net Impact'];
         const rows = computePlayerStats(events).map(p => [
           p.number, p.name, p.centerS, p.centerF, pct(p.centerS, p.centerS + p.centerF),
           p.lineS, p.lineF, pct(p.lineS, p.lineS + p.lineF),
           p.intoBlock, p.attacks, p.attackPts, `${p.centerS + p.lineS}/${p.centerF + p.lineF}`, pct(p.centerS + p.lineS, p.centerS + p.centerF + p.lineS + p.lineF), `${p.attackShare}%`,
-          p.blockKill, p.blockSoft, p.blockIneff, p.serveOk, p.serveFail, p.unfErr, p.badPass, p.netImpact
+          p.blockKill, p.blockSoft, p.blockIneff, p.serveOk, p.serveFail, p.unfErr, p.badPass, p.noCoverage, p.bestServeRun, p.netImpact
         ]);
         return { headers, rows };
       }
 
       function buildRotationExport(events) {
-        const headers = ['Rotation', 'Attack Pts', 'Block Pts', 'Aces', 'Opponent Error', 'Total Our Pts', 'Point Conceded', 'Unf. Err', 'Bad Pass', 'No Coverage', 'Total Opp Pts', 'Center %', 'Line %'];
+        const headers = ['Rotation', 'Attack Pts', 'Block Pts', 'Aces', 'Opponent Error', 'Total Our Pts', 'Point Conceded', 'Unf. Err', 'Bad Serve', 'Bad Pass', 'No Coverage', 'Total Opp Pts', 'Center %', 'Line %'];
         const rotMap = computeRotationStats(events);
         const rows = [];
         for (let r = 1; r <= 6; r++) {
           const x = rotMap[r];
           rows.push([
-            r, x.attackPts, x.blockPts, x.aces, x.oppErr, x.ourTotal, x.ptConceded, x.unfErr, x.badPass, x.noCoverage, x.oppTotal,
+            r, x.attackPts, x.blockPts, x.aces, x.oppErr, x.ourTotal, x.ptConceded, x.unfErr, x.badServe, x.badPass, x.noCoverage, x.oppTotal,
             pct(x.centerS, x.centerS + x.centerF), pct(x.lineS, x.lineS + x.lineF)
           ]);
         }
@@ -2002,7 +2112,7 @@
               ${zoneNum ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isServer ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-ice-100 text-navy-900'}">Z${zoneNum}${isServer ? ' · Srv' : ''}</span>` : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Bench</span>`}
             </div>
             <div class="text-[10px] font-medium text-slate-500 tabular-nums">
-              S/F ${st.centerS + st.lineS}/${st.centerF + st.lineF} · Blk'd ${st.intoBlock} · E ${st.unfErr} · BP ${st.badPass}
+              S/F ${st.centerS + st.lineS}/${st.centerF + st.lineF} · Blk'd ${st.intoBlock} · E ${st.unfErr} · BP ${st.badPass} · NC ${st.noCoverage}
             </div>
           </div>
         `;
@@ -2070,11 +2180,12 @@
 
         // Row 3: Points Lost (-1, red)
         const lossRow = document.createElement('div');
-        lossRow.className = 'grid grid-cols-3 gap-1';
+        lossRow.className = 'grid grid-cols-4 gap-1';
         const lossActions = [
           { label: 'Bad Srv -1', sub: 'Serve Err', cls: 'bg-rose-600 hover:bg-rose-700 text-white', stat: 'Serve', zone: '', outcome: 'Fail', toast: 'Bad Serve -1' },
           { label: 'Unf. Err -1', sub: 'Error', cls: 'bg-rose-700 hover:bg-rose-800 text-white', stat: 'Unforced Error', zone: '', outcome: 'Error', toast: 'Unforced Error -1' },
-          { label: 'Bad Pass -1', sub: 'Lost Pt', cls: 'bg-red-700 hover:bg-red-800 text-white', stat: 'Bad Pass', zone: '', outcome: 'Point Lost', toast: 'Bad Pass -1' }
+          { label: 'Bad Pass -1', sub: 'Lost Pt', cls: 'bg-orange-700 hover:bg-orange-800 text-white', stat: 'Bad Pass', zone: '', outcome: 'Point Lost', toast: 'Bad Pass -1' },
+          { label: 'No Cov -1', sub: 'Drop Pt', cls: 'bg-red-700 hover:bg-red-800 text-white', stat: 'No Coverage', zone: '', outcome: 'Point Lost', toast: 'No Coverage -1' }
         ];
         lossActions.forEach(a => {
           const b = document.createElement('button');
@@ -2276,6 +2387,16 @@
         document.getElementById('logContextLabel').textContent = `Set ${state.activeSet} · Rotation ${state.activeRotation}`;
         document.getElementById('logRotScorePill').textContent = `This rot: ${curRot.ourTotal} - ${curRot.oppTotal}`;
         document.getElementById('logServerName').textContent = courtMap[1] ? formatPlayerShort(courtMap[1]) : 'Unassigned';
+        const setEvsForBadges = filterEvents(state.events, state.activeSet, 'all', 'all');
+        const stInfo = computeServeStreaks(setEvsForBadges);
+        const sb = document.getElementById('logServeStreakBadge');
+        if (sb) {
+          sb.textContent = `Streak: ${stInfo.currentStreak}`;
+          sb.classList.toggle('hidden', stInfo.currentStreak < 1);
+        }
+        const subCount = setEvsForBadges.filter(e => e.statType === 'Substitution').length;
+        const subBadge = document.getElementById('logSubsBadge');
+        if (subBadge) subBadge.textContent = `Subs: ${subCount}`;
 
         const miniWrap = document.getElementById('miniCourtWrap');
         const toggleBtn = document.getElementById('toggleMiniCourtBtn');
@@ -2450,14 +2571,14 @@
         const foot = document.getElementById('playerStatsFoot');
         body.innerHTML = '';
 
-        let tcS = 0, tcF = 0, tlS = 0, tlF = 0, tIb = 0, tAtk = 0, tAtkPt = 0, tBlkK = 0, tBlkS = 0, tBlkI = 0, tSrvOk = 0, tSrvF = 0, tErr = 0, tBp = 0, tNet = 0;
+        let tcS = 0, tcF = 0, tlS = 0, tlF = 0, tIb = 0, tAtk = 0, tAtkPt = 0, tBlkK = 0, tBlkS = 0, tBlkI = 0, tSrvOk = 0, tSrvF = 0, tErr = 0, tBp = 0, tNc = 0, tBestRun = 0, tNet = 0;
 
         rows.forEach((p, i) => {
           tcS += p.centerS; tcF += p.centerF; tlS += p.lineS; tlF += p.lineF;
           tIb += p.intoBlock; tAtk += p.attacks; tAtkPt += p.attackPts;
           tBlkK += p.blockKill; tBlkS += p.blockSoft; tBlkI += p.blockIneff;
           tSrvOk += p.serveOk; tSrvF += p.serveFail;
-          tErr += p.unfErr; tBp += p.badPass; tNet += p.netImpact;
+          tErr += p.unfErr; tBp += p.badPass; tNc += p.noCoverage; tBestRun = Math.max(tBestRun, p.bestServeRun || 0); tNet += p.netImpact;
 
           const rowBg = i % 2 === 0 ? 'bg-white' : 'bg-ice-50/70';
           const tr = document.createElement('tr');
@@ -2481,6 +2602,8 @@
             <td class="py-2 px-2 text-center">${p.serveOk}<span class="text-slate-400">/</span><span class="text-rose-600">${p.serveFail}</span></td>
             <td class="py-2 px-2 text-center font-bold ${p.unfErr > 0 ? 'text-rose-600' : 'text-slate-400'}">${p.unfErr}</td>
             <td class="py-2 px-2 text-center font-bold bg-orange-50/40 ${p.badPass > 0 ? 'text-orange-700' : 'text-slate-400'}">${p.badPass}</td>
+            <td class="py-2 px-2 text-center font-bold bg-red-50/40 ${p.noCoverage > 0 ? 'text-red-700' : 'text-slate-400'}">${p.noCoverage}</td>
+            <td class="py-2 px-2 text-center font-bold bg-teal-50/40 ${p.bestServeRun > 0 ? 'text-teal-700' : 'text-slate-400'}">${p.bestServeRun || 0}</td>
             <td class="py-2 px-2 text-center font-extrabold bg-aqua-50/60 ${p.netImpact > 0 ? 'text-emerald-700' : p.netImpact < 0 ? 'text-rose-600' : 'text-slate-500'}">${p.netImpact > 0 ? '+' + p.netImpact : p.netImpact}</td>
           `;
           body.appendChild(tr);
@@ -2499,6 +2622,8 @@
             <td class="py-2.5 px-2 text-center">${tSrvOk}/${tSrvF}</td>
             <td class="py-2.5 px-2 text-center text-rose-600">${tErr}</td>
             <td class="py-2.5 px-2 text-center text-orange-700 bg-orange-50">${tBp}</td>
+            <td class="py-2.5 px-2 text-center text-red-700 bg-red-50">${tNc}</td>
+            <td class="py-2.5 px-2 text-center text-teal-700 bg-teal-50">${tBestRun}</td>
             <td class="py-2.5 px-2 text-center bg-aqua-100/70">${tNet > 0 ? '+' + tNet : tNet}</td>
           </tr>
         `;
@@ -2511,15 +2636,13 @@
         const events = filterEvents(getEventsForScope(scopeSel.value), setSel.value, 'all', 'all');
         const rotMap = computeRotationStats(events);
 
-        document.getElementById('rotRuleBadge').textContent = state.settings.countFailedServeAsUnfErr
-          ? 'Unf. Err includes failed serves'
-          : 'Failed serves tracked separately';
+        document.getElementById('rotRuleBadge').textContent = 'Bad Serve always adds +1 Opp Point';
 
         const body = document.getElementById('rotStatsBody');
         const foot = document.getElementById('rotStatsFoot');
         body.innerHTML = '';
 
-        let tAtk = 0, tBlk = 0, tAce = 0, tOppErr = 0, tOur = 0, tCon = 0, tUnf = 0, tBp = 0, tNc = 0, tOpp = 0;
+        let tAtk = 0, tBlk = 0, tAce = 0, tOppErr = 0, tOur = 0, tCon = 0, tUnf = 0, tBSrv = 0, tBp = 0, tNc = 0, tOpp = 0;
         let tcS = 0, tcF = 0, tlS = 0, tlF = 0;
         let maxAbs = 1;
         for (let r = 1; r <= 6; r++) maxAbs = Math.max(maxAbs, Math.abs(rotMap[r].ourTotal - rotMap[r].oppTotal));
@@ -2530,7 +2653,7 @@
         for (let r = 1; r <= 6; r++) {
           const x = rotMap[r];
           tAtk += x.attackPts; tBlk += x.blockPts; tAce += x.aces; tOppErr += x.oppErr; tOur += x.ourTotal;
-          tCon += x.ptConceded; tUnf += x.unfErr; tBp += x.badPass; tNc += x.noCoverage; tOpp += x.oppTotal;
+          tCon += x.ptConceded; tUnf += x.unfErr; tBSrv += x.badServe; tBp += x.badPass; tNc += x.noCoverage; tOpp += x.oppTotal;
           tcS += x.centerS; tcF += x.centerF; tlS += x.lineS; tlF += x.lineF;
 
           const isCurrent = r === Number(state.activeRotation);
@@ -2545,6 +2668,7 @@
             <td class="py-2.5 px-2 text-center font-extrabold bg-slate-100 border-r border-slate-200">${x.ourTotal}</td>
             <td class="py-2.5 px-2 text-center font-semibold bg-aqua-50/50">${x.ptConceded}</td>
             <td class="py-2.5 px-2 text-center font-semibold bg-aqua-50/50">${x.unfErr}</td>
+            <td class="py-2.5 px-2 text-center font-semibold bg-rose-50/60 text-rose-700">${x.badServe}</td>
             <td class="py-2.5 px-2 text-center font-semibold bg-orange-50/60 text-orange-800">${x.badPass}</td>
             <td class="py-2.5 px-2 text-center font-semibold bg-fuchsia-50/60 text-fuchsia-800">${x.noCoverage}</td>
             <td class="py-2.5 px-2 text-center font-extrabold bg-aqua-100/70 border-r border-aqua-200">${x.oppTotal}</td>
@@ -2575,6 +2699,7 @@
             <td class="py-2.5 px-2 text-center bg-slate-200 border-r border-slate-300">${tOur}</td>
             <td class="py-2.5 px-2 text-center bg-aqua-100/60">${tCon}</td>
             <td class="py-2.5 px-2 text-center bg-aqua-100/60">${tUnf}</td>
+            <td class="py-2.5 px-2 text-center bg-rose-50 text-rose-700">${tBSrv}</td>
             <td class="py-2.5 px-2 text-center bg-orange-50 text-orange-800">${tBp}</td>
             <td class="py-2.5 px-2 text-center bg-fuchsia-50 text-fuchsia-800">${tNc}</td>
             <td class="py-2.5 px-2 text-center bg-aqua-200/80 border-r border-aqua-300">${tOpp}</td>
@@ -2666,6 +2791,16 @@
           ].sort((a, b) => b.count - a.count);
           if (errSources[0].count > 0) {
             points.push(`<strong>Biggest Error Source:</strong> ${errSources[0].name} leads with <strong>${errSources[0].count}</strong>${errSources[1].count > 0 ? ` (followed by ${errSources[1].name}: ${errSources[1].count})` : ''}.`);
+          }
+
+          const scopeStreaks = computeServeStreaks(events);
+          if (scopeStreaks.bestOverall && scopeStreaks.bestOverall.run > 0) {
+            const b = scopeStreaks.bestOverall;
+            points.push(`<strong>Best Serving Run:</strong> #${escapeHtml(b.player)}${b.name ? ' ' + escapeHtml(b.name) : ''} led with <strong>${b.run}</strong> consecutive points won on serve.`);
+          }
+          const totalSubs = events.filter(e => e.statType === 'Substitution').length;
+          if (totalSubs > 0) {
+            points.push(`<strong>Substitutions:</strong> <strong>${totalSubs}</strong> substitution${totalSubs === 1 ? '' : 's'} logged in this view.`);
           }
         }
         document.getElementById('coachTalkingPoints').innerHTML = points.map(t => `
@@ -2817,7 +2952,7 @@
             <div class="bg-aqua-50 border border-aqua-200 rounded-xl p-2.5 text-center">
               <div class="text-[10px] font-bold uppercase text-navy-900">Net Impact</div>
               <div class="text-lg font-extrabold tabular-nums ${pStats.netImpact > 0 ? 'text-emerald-700' : pStats.netImpact < 0 ? 'text-rose-600' : 'text-slate-600'}">${pStats.netImpact > 0 ? '+' + pStats.netImpact : pStats.netImpact}</div>
-              <div class="text-[10px] text-slate-600">E:${pStats.unfErr} · BP:${pStats.badPass}</div>
+              <div class="text-[10px] text-slate-600">E:${pStats.unfErr} · BP:${pStats.badPass} · NC:${pStats.noCoverage} · Run:${pStats.bestServeRun || 0}</div>
             </div>
           </div>
           ${shareBarsHtml}
@@ -3097,7 +3232,7 @@
       document.getElementById('inputActiveSet').addEventListener('change', e => { state.activeSet = Math.min(MAX_SETS, Math.max(1, Number(e.target.value) || 1)); saveState(); renderHeader(); });
       document.getElementById('toggleServeAsUnf').addEventListener('change', e => {
         state.settings.countFailedServeAsUnfErr = e.target.checked; saveState(); renderHeader();
-        showToast(e.target.checked ? 'Failed serves count as Opp Unf. Err' : 'Failed serves tracked separately');
+        showToast('Bad Serves always count as +1 Opponent Point');
       });
 
       document.getElementById('saveMatchArchiveBtn').addEventListener('click', () => {
