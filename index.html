@@ -41,13 +41,19 @@
         <!-- Live Score Pill -->
         <div class="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-between sm:justify-start gap-1.5 bg-navy-800 border border-white/10 rounded-xl px-2.5 py-1 shadow-inner">
           <div class="flex items-center gap-1.5">
-            <div class="text-center min-w-[32px] sm:min-w-[36px]">
-              <div class="text-[9px] font-bold uppercase tracking-wider text-aqua-200 leading-tight">Us</div>
+            <div class="text-center min-w-[36px] sm:min-w-[40px]">
+              <div class="text-[9px] font-bold uppercase tracking-wider text-aqua-200 leading-tight flex items-center justify-center gap-1">
+                <span id="serveDotUs" class="w-1.5 h-1.5 rounded-full bg-amber-400" title="We are serving"></span>
+                <span>Us</span>
+              </div>
               <div id="scoreUs" class="text-lg sm:text-xl font-extrabold leading-none tabular-nums text-white">0</div>
             </div>
             <div class="text-slate-400 font-bold text-sm px-0.5">-</div>
-            <div class="text-center min-w-[32px] sm:min-w-[36px]">
-              <div class="text-[9px] font-bold uppercase tracking-wider text-rose-300 leading-tight">Opp</div>
+            <div class="text-center min-w-[36px] sm:min-w-[40px]">
+              <div class="text-[9px] font-bold uppercase tracking-wider text-rose-300 leading-tight flex items-center justify-center gap-1">
+                <span>Opp</span>
+                <span id="serveDotOpp" class="hidden w-1.5 h-1.5 rounded-full bg-amber-400" title="Opponent is serving"></span>
+              </div>
               <div id="scoreOpp" class="text-lg sm:text-xl font-extrabold leading-none tabular-nums text-white">0</div>
             </div>
           </div>
@@ -122,11 +128,12 @@
           <span id="logRotScorePill" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg tabular-nums">
             This rot: 0 - 0
           </span>
-          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1.5 rounded-lg tabular-nums">
-            <span>Serving:</span>
+          <button type="button" id="logServeToggleBtn" title="Tap to switch Serving / Receiving" class="tap-btn min-h-[34px] inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1.5 rounded-lg tabular-nums">
+            <span id="logServeDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span id="logServeModeLabel">Serving:</span>
             <span id="logServerName">Unassigned</span>
             <span id="logServeStreakBadge" class="hidden px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold">Streak: 0</span>
-          </span>
+          </button>
           <span id="logSubsBadge" class="inline-flex items-center gap-1 text-xs font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-lg tabular-nums">
             Subs: 0
           </span>
@@ -924,6 +931,8 @@
             2: defaultLineup(),
             3: defaultLineup()
           },
+          setServeStart: { 1: 'us', 2: 'us', 3: 'us' },
+          serveOverride: { 1: null, 2: null, 3: null },
           events: [],
           seasonArchive: []
         };
@@ -1031,6 +1040,16 @@
             2: normalizeLineup(raw.lineups && raw.lineups[2]),
             3: normalizeLineup(raw.lineups && raw.lineups[3])
           },
+          setServeStart: {
+            1: raw.setServeStart && raw.setServeStart[1] === 'opp' ? 'opp' : 'us',
+            2: raw.setServeStart && raw.setServeStart[2] === 'opp' ? 'opp' : 'us',
+            3: raw.setServeStart && raw.setServeStart[3] === 'opp' ? 'opp' : 'us'
+          },
+          serveOverride: {
+            1: raw.serveOverride && raw.serveOverride[1] && typeof raw.serveOverride[1] === 'object' ? raw.serveOverride[1] : null,
+            2: raw.serveOverride && raw.serveOverride[2] && typeof raw.serveOverride[2] === 'object' ? raw.serveOverride[2] : null,
+            3: raw.serveOverride && raw.serveOverride[3] && typeof raw.serveOverride[3] === 'object' ? raw.serveOverride[3] : null
+          },
           events: normalizeEvents(raw.events),
           roster: cleanRoster,
           seasonArchive: normalizeArchive(raw.seasonArchive, base.seasonArchive)
@@ -1075,6 +1094,7 @@
           tier: state.matchTier || 'Friendly',
           officialScore: state.officialScore || null,
           lineups: JSON.parse(JSON.stringify(state.lineups || { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() })),
+          setServeStart: Object.assign({ 1: 'us', 2: 'us', 3: 'us' }, state.setServeStart || {}),
           events: JSON.parse(JSON.stringify(state.events || [])),
           savedAt: new Date().toISOString()
         };
@@ -1097,6 +1117,8 @@
         state.lineups = target.lineups
           ? JSON.parse(JSON.stringify(target.lineups))
           : { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() };
+        state.setServeStart = Object.assign({ 1: 'us', 2: 'us', 3: 'us' }, target.setServeStart || {});
+        state.serveOverride = { 1: null, 2: null, 3: null };
         state.events = target.events ? JSON.parse(JSON.stringify(target.events)) : [];
         state.activeSet = 1;
         state.activeRotation = 1;
@@ -1492,10 +1514,13 @@
             state.events = [];
             state.activeSet = 1;
             state.activeRotation = 1;
+            state.setServeStart = { 1: 'us', 2: 'us', 3: 'us' };
+            state.serveOverride = { 1: null, 2: null, 3: null };
           }
           const archIdx = state.seasonArchive.findIndex(m => m.id === target.id);
           if (archIdx >= 0) {
             state.seasonArchive[archIdx].events = [];
+            state.seasonArchive[archIdx].setServeStart = { 1: 'us', 2: 'us', 3: 'us' };
             state.seasonArchive[archIdx].savedAt = new Date().toISOString();
           }
           saveState();
@@ -1807,15 +1832,83 @@
         document.getElementById('subModal').classList.add('hidden');
       }
 
+      // ---------- Serving / Receiving Possession Logic ----------
+      function isScoringOurPoint(ev) {
+        if (!ev || ev.statType === 'Substitution') return false;
+        return (ev.statType === 'Attack' && (ev.outcome === 'Success' || ev.outcome === 'Point')) ||
+          (ev.statType === 'Block' && (ev.outcome === 'Kill' || ev.outcome === 'Success')) ||
+          (ev.statType === 'Serve' && ev.outcome === 'Ace') ||
+          ev.statType === 'Opponent Error';
+      }
+
+      function isScoringOppPoint(ev) {
+        if (!ev || ev.statType === 'Substitution') return false;
+        return (ev.statType === 'Serve' && ev.outcome === 'Fail') ||
+          ev.statType === 'Unforced Error' ||
+          ev.statType === 'Bad Pass' ||
+          ev.statType === 'No Coverage' ||
+          ev.statType === 'Point Conceded';
+      }
+
+      function getCurrentServeSide(setNum) {
+        const s = Math.min(MAX_SETS, Math.max(1, Number(setNum || state.activeSet) || 1));
+        let side = (state.setServeStart && state.setServeStart[s] === 'opp') ? 'opp' : 'us';
+        let lastScoringId = '';
+        for (let i = 0; i < state.events.length; i++) {
+          const ev = state.events[i];
+          if (Number(ev.set) !== s) continue;
+          if (isScoringOurPoint(ev)) {
+            side = 'us';
+            lastScoringId = ev.id || '';
+          } else if (isScoringOppPoint(ev)) {
+            side = 'opp';
+            lastScoringId = ev.id || '';
+          }
+        }
+        const ov = state.serveOverride && state.serveOverride[s];
+        if (ov && ov.afterEventId === lastScoringId && (ov.side === 'us' || ov.side === 'opp')) {
+          return ov.side;
+        }
+        return side;
+      }
+
+      function toggleServeSideForActiveSet() {
+        const s = Number(state.activeSet) || 1;
+        const cur = getCurrentServeSide(s);
+        const next = cur === 'us' ? 'opp' : 'us';
+        let lastScoringId = '';
+        for (let i = 0; i < state.events.length; i++) {
+          const ev = state.events[i];
+          if (Number(ev.set) !== s) continue;
+          if (isScoringOurPoint(ev) || isScoringOppPoint(ev)) {
+            lastScoringId = ev.id || '';
+          }
+        }
+        if (!state.setServeStart) state.setServeStart = { 1: 'us', 2: 'us', 3: 'us' };
+        if (!state.serveOverride) state.serveOverride = { 1: null, 2: null, 3: null };
+        if (!lastScoringId) {
+          state.setServeStart[s] = next;
+          state.serveOverride[s] = null;
+        } else {
+          state.serveOverride[s] = { side: next, afterEventId: lastScoringId };
+        }
+        saveState();
+        renderAll();
+        triggerHaptic(10);
+        showToast(next === 'us' ? `Set ${s}: Now Serving` : `Set ${s}: Now Receiving`);
+      }
+
       // ---------- Event Logging ----------
       function logEvent(playerNumber, statType, zone, outcome, label) {
+        const activeS = Number(state.activeSet);
+        const prevSide = getCurrentServeSide(activeS);
         const ev = {
           id: makeId(),
           timestamp: new Date().toISOString(),
           date: state.matchDate || getTodayISO(),
           match: state.matchName || 'Match',
           tier: state.matchTier || 'Friendly',
-          set: Number(state.activeSet),
+          set: activeS,
           rotation: Number(state.activeRotation),
           player: String(playerNumber),
           playerName: playerNumber === 'Team' ? '' : getPlayerName(playerNumber),
@@ -1824,13 +1917,20 @@
           outcome
         };
         state.events.push(ev);
+        if ((isScoringOurPoint(ev) || isScoringOppPoint(ev)) && state.serveOverride) {
+          state.serveOverride[activeS] = null;
+        }
+        const nextSide = getCurrentServeSide(activeS);
         lastFlashEventId = ev.id;
         saveState();
         renderAll();
         triggerHaptic(12);
         const who = playerNumber === 'Team' ? 'Team' : formatPlayerShort(playerNumber);
         const bad = outcome === 'Error' || outcome === 'Opp Point' || outcome === 'Fail' || outcome === 'Point Lost';
-        showToast(`${who} · ${label} (S${ev.set} R${ev.rotation})`, bad ? 'error' : 'success', { undoable: true });
+        const possessionNote = prevSide !== nextSide
+          ? (nextSide === 'opp' ? ' · Now Receiving' : ' · Side-Out: Serving!')
+          : '';
+        showToast(`${who} · ${label} (S${ev.set} R${ev.rotation})${possessionNote}`, bad ? 'error' : 'success', { undoable: true });
         scheduleAutoSync();
       }
 
@@ -2210,11 +2310,19 @@
       }
 
       // ---------- Player Card Builder (Courtside Log) ----------
-      function buildPlayerCard(player, st, zoneNum, isBench) {
+      function buildPlayerCard(player, st, zoneNum, isBench, isUsServing) {
         const card = document.createElement('div');
-        const isServer = zoneNum === 1;
+        const isZ1 = zoneNum === 1;
+        const isActiveServer = isZ1 && isUsServing !== false;
+        const isZ1Receiving = isZ1 && isUsServing === false;
         card.className = 'bg-white rounded-2xl shadow-sm border p-3 flex flex-col gap-2.5 ' +
-          (isServer ? 'border-amber-400 ring-2 ring-amber-200/70' : isBench ? 'border-slate-200 opacity-95' : 'border-slate-200');
+          (isActiveServer
+            ? 'border-amber-400 ring-2 ring-amber-200/70'
+            : isZ1Receiving
+              ? 'border-sky-300'
+              : isBench
+                ? 'border-slate-200 opacity-95'
+                : 'border-slate-200');
 
         const header = document.createElement('div');
         header.className = 'flex items-center justify-between gap-2';
@@ -2222,11 +2330,11 @@
         const left = document.createElement('div');
         left.className = 'flex items-center gap-2 min-w-0';
         left.innerHTML = `
-          <span class="w-9 h-9 rounded-xl ${isServer ? 'bg-amber-500' : isBench ? 'bg-slate-600' : 'bg-navy-900'} text-white font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums">#${escapeHtml(player.number)}</span>
+          <span class="w-9 h-9 rounded-xl ${isActiveServer ? 'bg-amber-500' : isZ1Receiving ? 'bg-sky-600' : isBench ? 'bg-slate-600' : 'bg-navy-900'} text-white font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums">#${escapeHtml(player.number)}</span>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-sm font-bold text-navy-900 truncate">${escapeHtml(player.name || `Player ${player.number}`)}</span>
-              ${zoneNum ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isServer ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-ice-100 text-navy-900'}">Z${zoneNum}${isServer ? ' · Srv' : ''}</span>` : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Bench</span>`}
+              ${zoneNum ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isActiveServer ? 'bg-amber-100 text-amber-900 border border-amber-300' : isZ1Receiving ? 'bg-sky-100 text-sky-900 border border-sky-300' : 'bg-ice-100 text-navy-900'}">Z${zoneNum}${isActiveServer ? ' · Srv' : isZ1Receiving ? ' · Rec' : ''}</span>` : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Bench</span>`}
             </div>
             <div class="text-[10px] font-medium text-slate-500 tabular-nums">
               S/F ${st.centerS + st.lineS}/${st.centerF + st.lineF} · Blk'd ${st.intoBlock} · E ${st.unfErr} · BP ${st.badPass} · NC ${st.noCoverage}
@@ -2408,6 +2516,11 @@
         document.getElementById('headerTierBadge').textContent = state.matchTier || 'Friendly';
         const activeSetEvents = filterEvents(state.events, state.activeSet, 'all', 'all');
         const sum = summarizeEvents(activeSetEvents);
+        const isUsServing = getCurrentServeSide(state.activeSet) === 'us';
+        const dotUs = document.getElementById('serveDotUs');
+        const dotOpp = document.getElementById('serveDotOpp');
+        if (dotUs) dotUs.classList.toggle('hidden', !isUsServing);
+        if (dotOpp) dotOpp.classList.toggle('hidden', isUsServing);
         document.getElementById('scoreUs').textContent = sum.ourPts;
         document.getElementById('scoreOpp').textContent = sum.oppPts;
         document.getElementById('undoBtn').disabled = state.events.length === 0;
@@ -2522,9 +2635,29 @@
           qms.addEventListener('change', e => switchToMatch(e.target.value));
         }
 
+        const isUsServing = getCurrentServeSide(state.activeSet) === 'us';
         document.getElementById('logContextLabel').textContent = `Set ${state.activeSet} · Rotation ${state.activeRotation}`;
         document.getElementById('logRotScorePill').textContent = `This rot: ${curRot.ourTotal} - ${curRot.oppTotal}`;
-        document.getElementById('logServerName').textContent = courtMap[1] ? formatPlayerShort(courtMap[1]) : 'Unassigned';
+        const serveBtn = document.getElementById('logServeToggleBtn');
+        const serveDot = document.getElementById('logServeDot');
+        const serveModeLbl = document.getElementById('logServeModeLabel');
+        const serverNameEl = document.getElementById('logServerName');
+        const z1Label = courtMap[1] ? formatPlayerShort(courtMap[1]) : 'Unassigned';
+        if (serveBtn) {
+          serveBtn.className = 'tap-btn min-h-[34px] inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg border tabular-nums ' +
+            (isUsServing
+              ? 'text-amber-800 bg-amber-100 hover:bg-amber-200/70 border-amber-300'
+              : 'text-sky-900 bg-sky-100 hover:bg-sky-200/70 border-sky-300');
+        }
+        if (serveDot) {
+          serveDot.className = 'w-2 h-2 rounded-full ' + (isUsServing ? 'bg-amber-500' : 'bg-sky-500');
+        }
+        if (serveModeLbl) {
+          serveModeLbl.textContent = isUsServing ? 'Serving:' : 'Receiving';
+        }
+        if (serverNameEl) {
+          serverNameEl.textContent = isUsServing ? z1Label : (courtMap[1] ? `(Next: ${z1Label})` : '(Opp Serve)');
+        }
         const setEvsForBadges = filterEvents(state.events, state.activeSet, 'all', 'all');
         const stInfo = computeServeStreaks(setEvsForBadges);
         const activeStreakKey = `${state.matchDate || ''}|${state.matchName || ''}|S${state.activeSet}|R${state.activeRotation}`;
@@ -2532,7 +2665,7 @@
         const sb = document.getElementById('logServeStreakBadge');
         if (sb) {
           sb.textContent = `Streak: ${liveStreak}`;
-          sb.classList.toggle('hidden', liveStreak < 1);
+          sb.classList.toggle('hidden', !isUsServing || liveStreak < 1);
         }
         const subCount = setEvsForBadges.filter(e => e.statType === 'Substitution').length;
         const subBadge = document.getElementById('logSubsBadge');
@@ -2548,13 +2681,19 @@
           mg.innerHTML = '';
           COURT_DISPLAY_ORDER.forEach(z => {
             const num = courtMap[z];
-            const isServer = z === 1;
+            const isZ1 = z === 1;
+            const isActiveServer = isZ1 && isUsServing;
+            const isZ1Receiving = isZ1 && !isUsServing;
             const cell = document.createElement('button');
             cell.type = 'button';
             cell.className = 'tap-btn rounded-lg px-2 py-1.5 text-center border flex flex-col items-center justify-center min-h-[48px] ' +
-              (isServer ? 'bg-amber-100 border-amber-500 ring-1 ring-amber-400 text-amber-950' : 'bg-white/95 border-navy-900/20 text-navy-900 hover:bg-ice-50');
+              (isActiveServer
+                ? 'bg-amber-100 border-amber-500 ring-1 ring-amber-400 text-amber-950'
+                : isZ1Receiving
+                  ? 'bg-sky-50 border-sky-400 ring-1 ring-sky-200 text-sky-950'
+                  : 'bg-white/95 border-navy-900/20 text-navy-900 hover:bg-ice-50');
             cell.innerHTML = `
-              <span class="text-[9px] font-extrabold uppercase tracking-wider ${isServer ? 'text-amber-700' : 'text-slate-400'}">Z${z}${isServer ? ' · Server' : ''}</span>
+              <span class="text-[9px] font-extrabold uppercase tracking-wider ${isActiveServer ? 'text-amber-700' : isZ1Receiving ? 'text-sky-700' : 'text-slate-400'}">Z${z}${isActiveServer ? ' · Serving' : isZ1Receiving ? ' · Receiving' : ''}</span>
               <span class="text-xs font-extrabold truncate max-w-full">${escapeHtml(num ? formatPlayerShort(num) : 'Empty')}</span>
             `;
             cell.addEventListener('click', () => openSubModalForLiveZone(z));
@@ -2587,7 +2726,7 @@
           const player = getPlayerByNumber(num);
           if (!player) return;
           onCourtSet.add(player.number);
-          grid.appendChild(buildPlayerCard(player, pStatsMap[player.number] || emptyPlayerStat(player.number, player.name), z, false));
+          grid.appendChild(buildPlayerCard(player, pStatsMap[player.number] || emptyPlayerStat(player.number, player.name), z, false, isUsServing));
         });
 
         const onCourtHdr = document.getElementById('onCourtHeaderTitle');
@@ -2639,24 +2778,31 @@
         const fullGrid = document.getElementById('fullCourtGrid');
         fullGrid.innerHTML = '';
         const activeCourt = getActiveCourtMap(state.activeSet, state.activeRotation);
+        const isUsServing = getCurrentServeSide(state.activeSet) === 'us';
         const onCourtSet = new Set();
 
         COURT_DISPLAY_ORDER.forEach(liveZone => {
           const startZone = getStartZoneForLiveZone(liveZone, state.activeRotation);
           const assignedNum = activeCourt[liveZone] || '';
           if (assignedNum) onCourtSet.add(assignedNum);
-          const isServer = liveZone === 1;
+          const isZ1 = liveZone === 1;
+          const isActiveServer = isZ1 && isUsServing;
+          const isZ1Receiving = isZ1 && !isUsServing;
           const meta = ZONE_META[liveZone];
 
           const tile = document.createElement('div');
           tile.className = 'rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between gap-2 min-h-[120px] sm:min-h-[136px] shadow-sm border-2 transition ' +
-            (isServer ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-300/60' : 'bg-white/95 border-navy-900/20');
+            (isActiveServer
+              ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-300/60'
+              : isZ1Receiving
+                ? 'bg-sky-50 border-sky-400 ring-2 ring-sky-200/70'
+                : 'bg-white/95 border-navy-900/20');
 
           const top = document.createElement('div');
           top.className = 'flex items-center justify-between gap-1';
           top.innerHTML = `
-            <span class="inline-flex items-center gap-1 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full ${isServer ? 'bg-amber-500 text-white' : 'bg-navy-900 text-white'}">Z${liveZone}</span>
-            <span class="text-[10px] font-bold ${isServer ? 'text-amber-800' : 'text-slate-500'} truncate">${meta.short}</span>
+            <span class="inline-flex items-center gap-1 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full ${isActiveServer ? 'bg-amber-500 text-white' : isZ1Receiving ? 'bg-sky-600 text-white' : 'bg-navy-900 text-white'}">Z${liveZone}</span>
+            <span class="text-[10px] font-bold ${isActiveServer ? 'text-amber-800' : isZ1Receiving ? 'text-sky-800' : 'text-slate-500'} truncate">${isActiveServer ? 'Serving · RB' : isZ1Receiving ? 'Receiving · RB' : meta.short}</span>
           `;
 
           const mid = document.createElement('div');
@@ -3387,10 +3533,13 @@
         state.activeRotation = state.activeRotation >= 6 ? 1 : state.activeRotation + 1;
         saveState(); renderAll();
         const srv = getActiveCourtMap(state.activeSet, state.activeRotation)[1];
-        showToast(`Rotation ${state.activeRotation}${srv ? ' · Server: ' + formatPlayerShort(srv) : ''}`);
+        const isUsServing = getCurrentServeSide(state.activeSet) === 'us';
+        const suffix = srv ? (isUsServing ? ' · Server: ' + formatPlayerShort(srv) : ' · Receiving (Z1: ' + formatPlayerShort(srv) + ')') : '';
+        showToast(`Rotation ${state.activeRotation}${suffix}`);
       }
       document.getElementById('nextRotationBtn').addEventListener('click', rotateNext);
       document.getElementById('courtRotateBtn').addEventListener('click', rotateNext);
+      document.getElementById('logServeToggleBtn').addEventListener('click', toggleServeSideForActiveSet);
       document.getElementById('courtResetR1Btn').addEventListener('click', () => {
         state.activeRotation = 1; saveState(); renderAll(); showToast('Showing R1 (Starting lineup)');
       });
@@ -3503,6 +3652,8 @@
         state.officialScore = null;
         state.activeSet = 1;
         state.activeRotation = 1;
+        state.setServeStart = { 1: 'us', 2: 'us', 3: 'us' };
+        state.serveOverride = { 1: null, 2: null, 3: null };
         state.events = [];
         state.reviewScope = 'current';
         saveState();
@@ -3559,6 +3710,7 @@
           : `Delete all logged events for Set ${state.activeSet}?`;
         openConfirm(`Clear Set ${state.activeSet}?`, msg, () => {
           state.events = state.events.filter(e => Number(e.set) !== Number(state.activeSet));
+          if (state.serveOverride) state.serveOverride[state.activeSet] = null;
           saveState();
           renderAll();
           if (hasSheet) {
