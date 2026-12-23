@@ -28,7 +28,7 @@
 - **Player Net Impact formula:**
   `Attack Pts + Kill Blk + Aces - Bad Srv - Unf. Err - Bad Pass - No Cov`
 - **Substitutions:** Swapping a bench player onto the court logs `Stat Type: Substitution`, `Zone: Z1-Z6`, `Outcome: In: #X Name / Out: #Y Name`, `0` pts. Updates the `Subs: N` pill in Log and the `SUB` count in Coach Talking Points. `Undo Last` must cleanly swap the players back on court.
-- **Serve Streaks:** Live `Streak: N` badge inside the active `Serving:` pill increments on every team point won (`Ctr +1`, `Line +1`, `Kill Blk +1`, `Ace +1`, `Opp Error +1`), ignores `Substitution` rows, and resets to `0` on any opponent point. `Best Run` is derived dynamically from ordered `Match Log` events (never write extra streak rows) and displays in Player Stats, Player Deep Dive, CSV/TSV exports, and Coach Talking Points.
+- **Serve Runs, Receive Stuck & Side-Out Auto-Rotate:** Losing a point switches from Serving to Receiving; winning a point while Receiving (side-out) switches back to Serving and auto-rotates clockwise (`R1 -> R2 ... -> R1`, with `Undo Last` restoring the prior rotation). Live `Streak: N` (green, while Serving) counts consecutive points won on that single server's serve (side-out starts the new server at `0`), ignoring `Substitution` rows and neutral stats. Live `Stuck: N` (red, while Receiving) counts consecutive points lost while already Receiving without getting the ball back. `Best Run` (per player), `Serve Run` & `Rec Stuck` (per rotation), and **Longest Receive Drought** (Trends) are derived dynamically from ordered `Match Log` events (never write extra streak rows).
 
 ## Pre-Push Checks
 - Verify JS syntax (no errors on inline script parsing).

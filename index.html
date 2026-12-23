@@ -343,13 +343,14 @@
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto">
-          <table class="w-full text-xs sm:text-sm border-collapse min-w-[900px]">
+          <table class="w-full text-xs sm:text-sm border-collapse min-w-[980px]">
             <thead>
               <tr>
                 <th rowspan="2" class="py-2.5 px-3 bg-ice-50 text-navy-900 font-bold border-b border-r border-slate-200 text-center w-16">Rot</th>
                 <th colspan="5" class="py-2 px-3 bg-slate-600 text-white font-bold text-center border-b border-r border-slate-500">Our Points</th>
                 <th colspan="6" class="py-2 px-3 bg-aqua-100 text-navy-900 font-bold text-center border-b border-r border-aqua-200">Opponent Points</th>
-                <th colspan="2" class="py-2 px-3 bg-sky-100 text-navy-900 font-bold text-center border-b border-sky-200">Attack Split</th>
+                <th colspan="2" class="py-2 px-3 bg-sky-100 text-navy-900 font-bold text-center border-b border-r border-sky-200">Attack Split</th>
+                <th colspan="2" class="py-2 px-3 bg-teal-100 text-teal-950 font-bold text-center border-b border-teal-200">Runs</th>
               </tr>
               <tr class="text-[11px] font-bold">
                 <th class="py-2 px-2 bg-slate-500 text-white text-center border-b border-slate-400">Attack Pts</th>
@@ -364,7 +365,9 @@
                 <th class="py-2 px-2 bg-fuchsia-100 text-fuchsia-900 text-center border-b border-fuchsia-200">No Cov.</th>
                 <th class="py-2 px-2 bg-aqua-500 text-white text-center border-b border-r border-aqua-600">Subtotal</th>
                 <th class="py-2 px-2 bg-sky-50 text-sky-900 text-center border-b border-sky-200">Center %</th>
-                <th class="py-2 px-2 bg-indigo-50 text-indigo-900 text-center border-b border-indigo-200">Line %</th>
+                <th class="py-2 px-2 bg-indigo-50 text-indigo-900 text-center border-b border-r border-indigo-200">Line %</th>
+                <th class="py-2 px-2 bg-emerald-50 text-emerald-900 text-center border-b border-emerald-200" title="Best consecutive points won while serving in this rotation">Serve Run</th>
+                <th class="py-2 px-2 bg-rose-50 text-rose-900 text-center border-b border-rose-200" title="Worst consecutive points lost while stuck receiving in this rotation">Rec Stuck</th>
               </tr>
             </thead>
             <tbody id="rotStatsBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
@@ -996,6 +999,12 @@
               newVal: ev._subMeta.newVal != null ? String(ev._subMeta.newVal) : ''
             };
           }
+          if (ev._serveBefore === 'us' || ev._serveBefore === 'opp') {
+            clean._serveBefore = ev._serveBefore;
+          }
+          if (ev._autoRotatedFrom && Number(ev._autoRotatedFrom) >= 1 && Number(ev._autoRotatedFrom) <= 6) {
+            clean._autoRotatedFrom = Number(ev._autoRotatedFrom);
+          }
           return clean;
         });
       }
@@ -1013,6 +1022,11 @@
             1: normalizeLineup(m.lineups && m.lineups[1]),
             2: normalizeLineup(m.lineups && m.lineups[2]),
             3: normalizeLineup(m.lineups && m.lineups[3])
+          },
+          setServeStart: {
+            1: m.setServeStart && m.setServeStart[1] === 'opp' ? 'opp' : 'us',
+            2: m.setServeStart && m.setServeStart[2] === 'opp' ? 'opp' : 'us',
+            3: m.setServeStart && m.setServeStart[3] === 'opp' ? 'opp' : 'us'
           },
           events: normalizeEvents(m.events),
           savedAt: m.savedAt || ''
@@ -1850,6 +1864,20 @@
           ev.statType === 'Point Conceded';
       }
 
+      function getSetServeStartForEvent(ev) {
+        const s = Math.min(MAX_SETS, Math.max(1, Number(ev && ev.set) || 1));
+        const evDate = String((ev && ev.date) || '').trim();
+        const evMatch = String((ev && ev.match) || '').trim().toLowerCase();
+        if (evDate === String(state.matchDate || '').trim() && evMatch === String(state.matchName || '').trim().toLowerCase()) {
+          return (state.setServeStart && state.setServeStart[s] === 'opp') ? 'opp' : 'us';
+        }
+        const archived = state.seasonArchive.find(m =>
+          String(m.date || '').trim() === evDate && String(m.name || '').trim().toLowerCase() === evMatch
+        );
+        if (archived && archived.setServeStart && archived.setServeStart[s] === 'opp') return 'opp';
+        return 'us';
+      }
+
       function getCurrentServeSide(setNum) {
         const s = Math.min(MAX_SETS, Math.max(1, Number(setNum || state.activeSet) || 1));
         let side = (state.setServeStart && state.setServeStart[s] === 'opp') ? 'opp' : 'us';
@@ -1857,6 +1885,9 @@
         for (let i = 0; i < state.events.length; i++) {
           const ev = state.events[i];
           if (Number(ev.set) !== s) continue;
+          if (ev._serveBefore === 'us' || ev._serveBefore === 'opp') {
+            side = ev._serveBefore;
+          }
           if (isScoringOurPoint(ev)) {
             side = 'us';
             lastScoringId = ev.id || '';
@@ -1870,6 +1901,21 @@
           return ov.side;
         }
         return side;
+      }
+
+      function hasActiveServeOverride(setNum) {
+        const s = Math.min(MAX_SETS, Math.max(1, Number(setNum || state.activeSet) || 1));
+        const ov = state.serveOverride && state.serveOverride[s];
+        if (!ov || (ov.side !== 'us' && ov.side !== 'opp')) return false;
+        let lastScoringId = '';
+        for (let i = 0; i < state.events.length; i++) {
+          const ev = state.events[i];
+          if (Number(ev.set) !== s) continue;
+          if (isScoringOurPoint(ev) || isScoringOppPoint(ev)) {
+            lastScoringId = ev.id || '';
+          }
+        }
+        return ov.afterEventId === lastScoringId;
       }
 
       function toggleServeSideForActiveSet() {
@@ -1901,7 +1947,9 @@
       // ---------- Event Logging ----------
       function logEvent(playerNumber, statType, zone, outcome, label) {
         const activeS = Number(state.activeSet);
+        const prevRot = Number(state.activeRotation) || 1;
         const prevSide = getCurrentServeSide(activeS);
+        const hadManualOverride = hasActiveServeOverride(activeS);
         const ev = {
           id: makeId(),
           timestamp: new Date().toISOString(),
@@ -1909,15 +1957,26 @@
           match: state.matchName || 'Match',
           tier: state.matchTier || 'Friendly',
           set: activeS,
-          rotation: Number(state.activeRotation),
+          rotation: prevRot,
           player: String(playerNumber),
           playerName: playerNumber === 'Team' ? '' : getPlayerName(playerNumber),
           statType,
           zone: zone || '',
           outcome
         };
+        const isOur = isScoringOurPoint(ev);
+        const isOpp = isScoringOppPoint(ev);
+        if ((isOur || isOpp) && hadManualOverride) {
+          ev._serveBefore = prevSide;
+        }
+        let autoRotated = false;
+        if (isOur && prevSide === 'opp') {
+          ev._autoRotatedFrom = prevRot;
+          state.activeRotation = prevRot >= 6 ? 1 : prevRot + 1;
+          autoRotated = true;
+        }
         state.events.push(ev);
-        if ((isScoringOurPoint(ev) || isScoringOppPoint(ev)) && state.serveOverride) {
+        if ((isOur || isOpp) && state.serveOverride) {
           state.serveOverride[activeS] = null;
         }
         const nextSide = getCurrentServeSide(activeS);
@@ -1927,9 +1986,13 @@
         triggerHaptic(12);
         const who = playerNumber === 'Team' ? 'Team' : formatPlayerShort(playerNumber);
         const bad = outcome === 'Error' || outcome === 'Opp Point' || outcome === 'Fail' || outcome === 'Point Lost';
-        const possessionNote = prevSide !== nextSide
-          ? (nextSide === 'opp' ? ' · Now Receiving' : ' · Side-Out: Serving!')
-          : '';
+        let possessionNote = '';
+        if (autoRotated) {
+          const nextSrv = getActiveCourtMap(activeS, state.activeRotation)[1];
+          possessionNote = ` · Side-Out → R${state.activeRotation} Serving${nextSrv ? ' (' + formatPlayerShort(nextSrv) + ')' : ''}!`;
+        } else if (prevSide !== nextSide) {
+          possessionNote = nextSide === 'opp' ? ' · Now Receiving' : ' · Side-Out: Serving!';
+        }
         showToast(`${who} · ${label} (S${ev.set} R${ev.rotation})${possessionNote}`, bad ? 'error' : 'success', { undoable: true });
         scheduleAutoSync();
       }
@@ -1959,10 +2022,15 @@
             return;
           }
         }
+        let rotRestoredNote = '';
+        if (removed._autoRotatedFrom && Number(removed._autoRotatedFrom) >= 1 && Number(removed._autoRotatedFrom) <= 6) {
+          state.activeRotation = Number(removed._autoRotatedFrom);
+          rotRestoredNote = ` · Restored R${state.activeRotation}`;
+        }
         saveState();
         renderAll();
         const who = removed.player === 'Team' ? 'Team' : formatPlayerShort(removed.player);
-        showToast(`Undid: ${who} ${removed.statType}${removed.zone ? ' ' + removed.zone : ''} (${removed.outcome})`);
+        showToast(`Undid: ${who} ${removed.statType}${removed.zone ? ' ' + removed.zone : ''} (${removed.outcome})${rotRestoredNote}`);
         scheduleAutoSync();
       }
 
@@ -1989,34 +2057,51 @@
 
       function computeServeStreaks(events) {
         const bestRunByPlayer = {};
-        let bestOverall = { player: '', name: '', run: 0 };
-        let currentStreak = 0;
+        const bestServeRunByRot = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+        const worstReceiveRunByRot = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+        let bestOverall = { player: '', name: '', run: 0, rot: 0 };
+        let worstReceiveOverall = { rot: 0, set: 0, run: 0 };
+        let currentSide = 'us';
+        let currentServeRun = 0;
+        let currentReceiveStuck = 0;
         let currentServer = '';
+        let lastSetKey = '';
+        let lastRot = null;
         let lastKey = '';
 
         events.forEach(ev => {
           if (ev.statType === 'Substitution') return;
-          const isOurPt =
-            (ev.statType === 'Attack' && (ev.outcome === 'Success' || ev.outcome === 'Point')) ||
-            (ev.statType === 'Block' && (ev.outcome === 'Kill' || ev.outcome === 'Success')) ||
-            (ev.statType === 'Serve' && ev.outcome === 'Ace') ||
-            ev.statType === 'Opponent Error';
-          const isOppPt =
-            (ev.statType === 'Serve' && ev.outcome === 'Fail') ||
-            ev.statType === 'Unforced Error' ||
-            ev.statType === 'Bad Pass' ||
-            ev.statType === 'No Coverage' ||
-            ev.statType === 'Point Conceded';
-
+          const isOurPt = isScoringOurPoint(ev);
+          const isOppPt = isScoringOppPoint(ev);
           if (!isOurPt && !isOppPt) return;
 
-          // Determine active server for this event's match/set/rotation
-          const key = `${ev.date || ''}|${ev.match || ''}|S${ev.set}|R${ev.rotation}`;
-          if (key !== lastKey) {
-            currentStreak = 0;
+          const rot = Math.min(6, Math.max(1, Number(ev.rotation) || 1));
+          const setKey = `${ev.date || ''}|${ev.match || ''}|S${ev.set}`;
+          if (setKey !== lastSetKey) {
+            currentSide = getSetServeStartForEvent(ev);
+            currentServeRun = 0;
+            currentReceiveStuck = 0;
             currentServer = '';
-            lastKey = key;
+            lastRot = null;
+            lastSetKey = setKey;
           }
+
+          if (ev._serveBefore === 'us' || ev._serveBefore === 'opp') {
+            if (ev._serveBefore !== currentSide) {
+              currentSide = ev._serveBefore;
+              currentServeRun = 0;
+              currentReceiveStuck = 0;
+              currentServer = '';
+            }
+          }
+
+          if (lastRot !== null && rot !== lastRot) {
+            currentServeRun = 0;
+            currentReceiveStuck = 0;
+            currentServer = '';
+          }
+          lastRot = rot;
+          lastKey = `${setKey}|R${rot}`;
 
           let srvNum = '';
           if (ev.statType === 'Serve' && ev.player && ev.player !== 'Team') {
@@ -2024,33 +2109,84 @@
           } else {
             try {
               const evLineups = getLineupsForEvent(ev);
-              const cm = evLineups ? getActiveCourtMapFromLineups(evLineups, Number(ev.set) || 1, Number(ev.rotation) || 1) : {};
+              const cm = evLineups ? getActiveCourtMapFromLineups(evLineups, Number(ev.set) || 1, rot) : {};
               if (cm && cm[1]) srvNum = String(cm[1]);
             } catch (e) {}
           }
-          if (!srvNum && currentServer) srvNum = currentServer;
-          currentServer = srvNum;
 
           if (isOurPt) {
-            currentStreak += 1;
-            if (srvNum) {
-              if (!bestRunByPlayer[srvNum] || currentStreak > bestRunByPlayer[srvNum]) {
-                bestRunByPlayer[srvNum] = currentStreak;
+            if (currentSide === 'us') {
+              // Point won while we were already serving -> counts toward this server's consecutive serve run
+              if (srvNum && currentServer && srvNum !== currentServer) {
+                currentServeRun = 0;
               }
-              if (currentStreak > bestOverall.run) {
-                bestOverall = {
-                  player: srvNum,
-                  name: (typeof getPlayerName === 'function' ? getPlayerName(srvNum) : '') || (ev.player === srvNum ? ev.playerName : '') || '',
-                  run: currentStreak
-                };
+              if (srvNum) currentServer = srvNum;
+              currentServeRun += 1;
+              currentReceiveStuck = 0;
+              if (currentServeRun > bestServeRunByRot[rot]) {
+                bestServeRunByRot[rot] = currentServeRun;
               }
+              const creditSrv = srvNum || currentServer;
+              if (creditSrv) {
+                if (!bestRunByPlayer[creditSrv] || currentServeRun > bestRunByPlayer[creditSrv]) {
+                  bestRunByPlayer[creditSrv] = currentServeRun;
+                }
+                if (currentServeRun > bestOverall.run) {
+                  bestOverall = {
+                    player: creditSrv,
+                    name: (typeof getPlayerName === 'function' ? getPlayerName(creditSrv) : '') || (ev.player === creditSrv ? ev.playerName : '') || '',
+                    run: currentServeRun,
+                    rot
+                  };
+                }
+              }
+            } else {
+              // Side-out: we were receiving and won the ball back -> now serving, new server starts at 0
+              currentSide = 'us';
+              currentServeRun = 0;
+              currentReceiveStuck = 0;
+              currentServer = '';
             }
           } else if (isOppPt) {
-            currentStreak = 0;
+            if (currentSide === 'opp') {
+              // Point lost while already receiving -> stuck in receive!
+              currentReceiveStuck += 1;
+              currentServeRun = 0;
+              currentServer = '';
+              if (currentReceiveStuck > worstReceiveRunByRot[rot]) {
+                worstReceiveRunByRot[rot] = currentReceiveStuck;
+              }
+              if (currentReceiveStuck > worstReceiveOverall.run) {
+                worstReceiveOverall = {
+                  rot,
+                  set: Number(ev.set) || 1,
+                  run: currentReceiveStuck
+                };
+              }
+            } else {
+              // Lost our serve -> opponent won the ball back, now we are receiving (0 lost on receive yet)
+              currentSide = 'opp';
+              currentServeRun = 0;
+              currentReceiveStuck = 0;
+              currentServer = '';
+            }
           }
         });
 
-        return { currentStreak, currentServer, lastKey, bestRunByPlayer, bestOverall };
+        return {
+          currentSide,
+          currentStreak: currentServeRun,
+          currentServeRun,
+          currentReceiveStuck,
+          currentServer,
+          lastSetKey,
+          lastKey,
+          bestRunByPlayer,
+          bestServeRunByRot,
+          worstReceiveRunByRot,
+          bestOverall,
+          worstReceiveOverall
+        };
       }
 
       function emptyPlayerStat(number, name) {
@@ -2134,7 +2270,8 @@
           rows[r] = {
             rotation: r, attackPts: 0, blockPts: 0, aces: 0, oppErr: 0, ourTotal: 0,
             ptConceded: 0, unfErr: 0, badServe: 0, badPass: 0, noCoverage: 0, oppTotal: 0,
-            centerS: 0, centerF: 0, lineS: 0, lineF: 0
+            centerS: 0, centerF: 0, lineS: 0, lineF: 0,
+            bestServeRun: 0, worstReceiveRun: 0
           };
         }
 
@@ -2159,9 +2296,12 @@
           else if (ev.statType === 'Serve' && ev.outcome === 'Fail') rows[r].badServe += 1;
         });
 
+        const streaks = computeServeStreaks(events);
         for (let r = 1; r <= 6; r++) {
           rows[r].ourTotal = rows[r].attackPts + rows[r].blockPts + rows[r].aces + rows[r].oppErr;
           rows[r].oppTotal = rows[r].ptConceded + rows[r].unfErr + rows[r].badServe + rows[r].badPass + rows[r].noCoverage;
+          rows[r].bestServeRun = streaks.bestServeRunByRot[r] || 0;
+          rows[r].worstReceiveRun = streaks.worstReceiveRunByRot[r] || 0;
         }
         return rows;
       }
@@ -2278,14 +2418,15 @@
       }
 
       function buildRotationExport(events) {
-        const headers = ['Rotation', 'Attack Pts', 'Block Pts', 'Aces', 'Opponent Error', 'Total Our Pts', 'Point Conceded', 'Unf. Err', 'Bad Serve', 'Bad Pass', 'No Coverage', 'Total Opp Pts', 'Center %', 'Line %'];
+        const headers = ['Rotation', 'Attack Pts', 'Block Pts', 'Aces', 'Opponent Error', 'Total Our Pts', 'Point Conceded', 'Unf. Err', 'Bad Serve', 'Bad Pass', 'No Coverage', 'Total Opp Pts', 'Center %', 'Line %', 'Best Serve Run', 'Worst Rec Stuck'];
         const rotMap = computeRotationStats(events);
         const rows = [];
         for (let r = 1; r <= 6; r++) {
           const x = rotMap[r];
           rows.push([
             r, x.attackPts, x.blockPts, x.aces, x.oppErr, x.ourTotal, x.ptConceded, x.unfErr, x.badServe, x.badPass, x.noCoverage, x.oppTotal,
-            pct(x.centerS, x.centerS + x.centerF), pct(x.lineS, x.lineS + x.lineF)
+            pct(x.centerS, x.centerS + x.centerF), pct(x.lineS, x.lineS + x.lineF),
+            x.bestServeRun || 0, x.worstReceiveRun || 0
           ]);
         }
         return { headers, rows };
@@ -2636,6 +2777,7 @@
         }
 
         const isUsServing = getCurrentServeSide(state.activeSet) === 'us';
+        const hasManualOv = hasActiveServeOverride(state.activeSet);
         document.getElementById('logContextLabel').textContent = `Set ${state.activeSet} · Rotation ${state.activeRotation}`;
         document.getElementById('logRotScorePill').textContent = `This rot: ${curRot.ourTotal} - ${curRot.oppTotal}`;
         const serveBtn = document.getElementById('logServeToggleBtn');
@@ -2643,6 +2785,9 @@
         const serveModeLbl = document.getElementById('logServeModeLabel');
         const serverNameEl = document.getElementById('logServerName');
         const z1Label = courtMap[1] ? formatPlayerShort(courtMap[1]) : 'Unassigned';
+        const nextRot = state.activeRotation >= 6 ? 1 : state.activeRotation + 1;
+        const nextCourtMap = getActiveCourtMap(state.activeSet, nextRot);
+        const nextSrvLabel = nextCourtMap[1] ? formatPlayerShort(nextCourtMap[1]) : '';
         if (serveBtn) {
           serveBtn.className = 'tap-btn min-h-[34px] inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg border tabular-nums ' +
             (isUsServing
@@ -2656,16 +2801,26 @@
           serveModeLbl.textContent = isUsServing ? 'Serving:' : 'Receiving';
         }
         if (serverNameEl) {
-          serverNameEl.textContent = isUsServing ? z1Label : (courtMap[1] ? `(Next: ${z1Label})` : '(Opp Serve)');
+          serverNameEl.textContent = isUsServing ? z1Label : (nextSrvLabel ? `(Next: ${nextSrvLabel})` : '(Opp Serve)');
         }
         const setEvsForBadges = filterEvents(state.events, state.activeSet, 'all', 'all');
         const stInfo = computeServeStreaks(setEvsForBadges);
         const activeStreakKey = `${state.matchDate || ''}|${state.matchName || ''}|S${state.activeSet}|R${state.activeRotation}`;
-        const liveStreak = (stInfo.lastKey === activeStreakKey) ? stInfo.currentStreak : 0;
+        const sameRotAndNoOv = !hasManualOv && stInfo.lastKey === activeStreakKey;
+        const serverStillMatches = !courtMap[1] || !stInfo.currentServer || String(courtMap[1]) === String(stInfo.currentServer);
+        const liveServeRun = (sameRotAndNoOv && isUsServing && stInfo.currentSide === 'us' && serverStillMatches) ? stInfo.currentServeRun : 0;
+        const liveReceiveStuck = (sameRotAndNoOv && !isUsServing && stInfo.currentSide === 'opp') ? stInfo.currentReceiveStuck : 0;
         const sb = document.getElementById('logServeStreakBadge');
         if (sb) {
-          sb.textContent = `Streak: ${liveStreak}`;
-          sb.classList.toggle('hidden', !isUsServing || liveStreak < 1);
+          if (isUsServing && liveServeRun >= 1) {
+            sb.textContent = `Streak: ${liveServeRun}`;
+            sb.className = 'px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold';
+          } else if (!isUsServing && liveReceiveStuck >= 1) {
+            sb.textContent = `Stuck: ${liveReceiveStuck}`;
+            sb.className = 'px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-extrabold';
+          } else {
+            sb.className = 'hidden px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold';
+          }
         }
         const subCount = setEvsForBadges.filter(e => e.statType === 'Substitution').length;
         const subBadge = document.getElementById('logSubsBadge');
@@ -2988,7 +3143,7 @@
         body.innerHTML = '';
 
         let tAtk = 0, tBlk = 0, tAce = 0, tOppErr = 0, tOur = 0, tCon = 0, tUnf = 0, tBSrv = 0, tBp = 0, tNc = 0, tOpp = 0;
-        let tcS = 0, tcF = 0, tlS = 0, tlF = 0;
+        let tcS = 0, tcF = 0, tlS = 0, tlF = 0, tBestSrv = 0, tWorstRec = 0;
         let maxAbs = 1;
         for (let r = 1; r <= 6; r++) maxAbs = Math.max(maxAbs, Math.abs(rotMap[r].ourTotal - rotMap[r].oppTotal));
 
@@ -3000,6 +3155,8 @@
           tAtk += x.attackPts; tBlk += x.blockPts; tAce += x.aces; tOppErr += x.oppErr; tOur += x.ourTotal;
           tCon += x.ptConceded; tUnf += x.unfErr; tBSrv += x.badServe; tBp += x.badPass; tNc += x.noCoverage; tOpp += x.oppTotal;
           tcS += x.centerS; tcF += x.centerF; tlS += x.lineS; tlF += x.lineF;
+          if ((x.bestServeRun || 0) > tBestSrv) tBestSrv = x.bestServeRun || 0;
+          if ((x.worstReceiveRun || 0) > tWorstRec) tWorstRec = x.worstReceiveRun || 0;
 
           const isCurrent = r === Number(state.activeRotation);
           const tr = document.createElement('tr');
@@ -3018,7 +3175,9 @@
             <td class="py-2.5 px-2 text-center font-semibold bg-fuchsia-50/60 text-fuchsia-800">${x.noCoverage}</td>
             <td class="py-2.5 px-2 text-center font-extrabold bg-aqua-100/70 border-r border-aqua-200">${x.oppTotal}</td>
             <td class="py-2.5 px-2 text-center font-semibold text-sky-800 bg-sky-50/40">${pct(x.centerS, x.centerS + x.centerF)}</td>
-            <td class="py-2.5 px-2 text-center font-semibold text-indigo-800 bg-indigo-50/40">${pct(x.lineS, x.lineS + x.lineF)}</td>
+            <td class="py-2.5 px-2 text-center font-semibold text-indigo-800 bg-indigo-50/40 border-r border-slate-200">${pct(x.lineS, x.lineS + x.lineF)}</td>
+            <td class="py-2.5 px-2 text-center font-extrabold text-emerald-700 bg-emerald-50/50">${x.bestServeRun || 0}</td>
+            <td class="py-2.5 px-2 text-center font-extrabold ${x.worstReceiveRun >= 2 ? 'text-rose-700 bg-rose-50' : 'text-slate-600 bg-rose-50/30'}">${x.worstReceiveRun || 0}</td>
           `;
           body.appendChild(tr);
 
@@ -3049,7 +3208,9 @@
             <td class="py-2.5 px-2 text-center bg-fuchsia-50 text-fuchsia-800">${tNc}</td>
             <td class="py-2.5 px-2 text-center bg-aqua-200/80 border-r border-aqua-300">${tOpp}</td>
             <td class="py-2.5 px-2 text-center bg-sky-50">${pct(tcS, tcS + tcF)}</td>
-            <td class="py-2.5 px-2 text-center bg-indigo-50">${pct(tlS, tlS + tlF)}</td>
+            <td class="py-2.5 px-2 text-center bg-indigo-50 border-r border-slate-200">${pct(tlS, tlS + tlF)}</td>
+            <td class="py-2.5 px-2 text-center text-emerald-800 bg-emerald-50" title="Best serve run across rotations">Max ${tBestSrv}</td>
+            <td class="py-2.5 px-2 text-center text-rose-800 bg-rose-50" title="Worst stuck-in-receive run across rotations">Max ${tWorstRec}</td>
           </tr>
         `;
       }
@@ -3141,7 +3302,11 @@
           const scopeStreaks = computeServeStreaks(events);
           if (scopeStreaks.bestOverall && scopeStreaks.bestOverall.run > 0) {
             const b = scopeStreaks.bestOverall;
-            points.push(`<strong>Best Serving Run:</strong> #${escapeHtml(b.player)}${b.name ? ' ' + escapeHtml(b.name) : ''} led with <strong>${b.run}</strong> consecutive points won on serve.`);
+            points.push(`<strong>Best Serving Run:</strong> #${escapeHtml(b.player)}${b.name ? ' ' + escapeHtml(b.name) : ''} strung together <strong>${b.run}</strong> consecutive point${b.run === 1 ? '' : 's'} on serve${b.rot ? ` (R${b.rot})` : ''}.`);
+          }
+          if (scopeStreaks.worstReceiveOverall && scopeStreaks.worstReceiveOverall.run > 0) {
+            const w = scopeStreaks.worstReceiveOverall;
+            points.push(`<strong>Longest Receive Drought:</strong> Got stuck receiving in <strong>R${w.rot}</strong> for <strong>${w.run}</strong> consecutive point${w.run === 1 ? '' : 's'} without getting the ball back.`);
           }
           const totalSubs = events.filter(e => e.statType === 'Substitution').length;
           if (totalSubs > 0) {
