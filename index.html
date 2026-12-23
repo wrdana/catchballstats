@@ -2,99 +2,64 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f2537" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Catchball Stats" />
   <title>Catchball Match Stats Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script>
-    if (typeof tailwind !== 'undefined') tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
-          colors: {
-            navy: { 900: '#0f2537', 800: '#16324a', 700: '#1f4361' },
-            aqua: { 50: '#eef9f7', 100: '#d1f2ec', 200: '#a3e4d8', 400: '#35bca8', 500: '#169d8a', 600: '#117e6e' },
-            ice: { 50: '#f3f8fb', 100: '#e3eff5', 200: '#c7dfe9' }
-          }
-        }
-      }
-    };
-  </script>
-  <style>
-    html, body { font-family: 'Inter', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
-    .tap-btn { transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease; touch-action: manipulation; }
-    .tap-btn:active { transform: scale(0.95); }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    @keyframes popIn { 0% { transform: scale(0.96); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-    .animate-pop { animation: popIn 0.16s ease-out; }
-    @keyframes flashBg { 0% { background-color: #a3e4d8; } 100% { background-color: transparent; } }
-    .row-flash { animation: flashBg 0.6s ease-out; }
-    .court-surface {
-      background: linear-gradient(180deg, #f5e6cf 0%, #f0dbb8 50%, #ebd2a7 100%);
-    }
-    .court-net {
-      background: repeating-linear-gradient(90deg, #0f2537 0px, #0f2537 6px, #e2e8f0 6px, #e2e8f0 8px);
-    }
-    /* Present / Huddle View */
-    body.huddle-mode header { display: none; }
-    body.huddle-mode main { max-width: 1280px; padding-top: 1.25rem; }
-    body.huddle-mode .huddle-hide { display: none !important; }
-    body.huddle-mode .huddle-kpi-val { font-size: 2.25rem !important; line-height: 1.1; }
-    body.huddle-mode .huddle-card { padding: 1.25rem !important; }
-    body.huddle-mode .huddle-text { font-size: 1rem !important; line-height: 1.5; }
-    @media print {
-      header, .no-print { display: none !important; }
-      body { background: #ffffff !important; }
-      main { max-width: none !important; padding: 0 !important; }
-      .print-break { break-inside: avoid; }
-    }
-  </style>
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
 
   <!-- Sticky Top Scoreboard & Navigation -->
   <header class="sticky top-0 z-30 bg-navy-900 text-white shadow-md">
-    <div class="max-w-6xl mx-auto px-3 pt-2.5 pb-2">
+    <div class="max-w-6xl mx-auto px-2.5 sm:px-3 pt-1.5 pb-1.5 sm:pt-2.5 sm:pb-2">
       <!-- Top Row: Brand, Match Title, Scoreboard, Undo -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <div class="w-8 h-8 rounded-lg bg-aqua-500 flex items-center justify-center shrink-0 shadow-sm">
-            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+      <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+        <div class="flex items-center gap-2 min-w-0 order-1">
+          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-aqua-500 flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="9" />
               <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 010 18M12 3a13 13 0 000 18" stroke-width="1.5" />
             </svg>
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-aqua-200 leading-none">Catchball Stats</span>
+              <span class="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-aqua-200 leading-none">Catchball Stats</span>
               <span id="headerTierBadge" class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-white/15 text-aqua-100 leading-none">Friendly</span>
             </div>
-            <button id="headerMatchBtn" type="button" class="text-sm sm:text-base font-bold truncate max-w-[165px] sm:max-w-[260px] text-left hover:text-aqua-200 transition" title="Edit match details">
+            <button id="headerMatchBtn" type="button" class="text-xs sm:text-base font-bold truncate max-w-[185px] sm:max-w-[260px] text-left hover:text-aqua-200 transition leading-tight" title="Edit match details">
               Match vs. Opponent
             </button>
           </div>
         </div>
 
         <!-- Live Score Pill -->
-        <div class="flex items-center gap-1.5 bg-navy-800 border border-white/10 rounded-xl px-2.5 py-1 shadow-inner">
-          <div class="text-center min-w-[36px]">
-            <div class="text-[9px] font-bold uppercase tracking-wider text-aqua-200 leading-tight">Us</div>
-            <div id="scoreUs" class="text-xl font-extrabold leading-none tabular-nums text-white">0</div>
+        <div class="order-3 sm:order-2 w-full sm:w-auto flex items-center justify-between sm:justify-start gap-1.5 bg-navy-800 border border-white/10 rounded-xl px-2.5 py-1 shadow-inner">
+          <div class="flex items-center gap-1.5">
+            <div class="text-center min-w-[32px] sm:min-w-[36px]">
+              <div class="text-[9px] font-bold uppercase tracking-wider text-aqua-200 leading-tight">Us</div>
+              <div id="scoreUs" class="text-lg sm:text-xl font-extrabold leading-none tabular-nums text-white">0</div>
+            </div>
+            <div class="text-slate-400 font-bold text-sm px-0.5">-</div>
+            <div class="text-center min-w-[32px] sm:min-w-[36px]">
+              <div class="text-[9px] font-bold uppercase tracking-wider text-rose-300 leading-tight">Opp</div>
+              <div id="scoreOpp" class="text-lg sm:text-xl font-extrabold leading-none tabular-nums text-white">0</div>
+            </div>
           </div>
-          <div class="text-slate-400 font-bold text-sm px-0.5">-</div>
-          <div class="text-center min-w-[36px]">
-            <div class="text-[9px] font-bold uppercase tracking-wider text-rose-300 leading-tight">Opp</div>
-            <div id="scoreOpp" class="text-xl font-extrabold leading-none tabular-nums text-white">0</div>
-          </div>
-          <div class="h-7 w-px bg-white/15 mx-1"></div>
+          <div class="h-6 sm:h-7 w-px bg-white/15 mx-0.5 sm:mx-1"></div>
           <div class="flex items-center gap-1" id="headerSetSwitcher"></div>
         </div>
 
         <!-- Undo Button -->
-        <button id="undoBtn" type="button" disabled class="tap-btn flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition border border-white/10">
+        <button id="undoBtn" type="button" disabled class="order-2 sm:order-3 tap-btn min-h-[34px] sm:min-h-[36px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition border border-white/10">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
           </svg>
@@ -103,11 +68,14 @@
         </button>
       </div>
 
-      <!-- Active Rotation Quick-Tap Bar -->
-      <div class="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300 shrink-0 mr-0.5">Rot:</span>
-        <div id="rotationBar" class="flex items-center gap-1 shrink-0"></div>
-        <button id="nextRotationBtn" type="button" class="tap-btn ml-auto shrink-0 flex items-center gap-1 bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm">
+      <!-- Active Rotation Quick-Tap Bar (Rotate pinned on right so it never scrolls offscreen) -->
+      <div class="mt-1.5 sm:mt-2 flex items-center gap-1.5">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300 shrink-0">Rot:</span>
+        <div class="relative flex-1 min-w-0">
+          <div id="rotationBar" class="flex items-center gap-1 overflow-x-auto no-scrollbar pr-5"></div>
+          <div class="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-navy-900 to-transparent sm:hidden"></div>
+        </div>
+        <button id="nextRotationBtn" type="button" class="tap-btn shrink-0 min-h-[36px] flex items-center gap-1 bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl shadow-sm">
           <span>Rotate</span>
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182" />
@@ -116,20 +84,23 @@
       </div>
 
       <!-- View Tabs -->
-      <nav id="mainTabs" class="mt-2 flex items-center gap-1 overflow-x-auto no-scrollbar border-t border-white/10 pt-2">
-        <button type="button" data-tab="log" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Log</button>
-        <button type="button" data-tab="court" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Court</button>
-        <button type="button" data-tab="players" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Players</button>
-        <button type="button" data-tab="rotations" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Rotations</button>
-        <button type="button" data-tab="trends" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Trends &amp; Review</button>
-        <button type="button" data-tab="pbp" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Play-by-Play</button>
-        <button type="button" data-tab="setup" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Setup &amp; Export</button>
-      </nav>
+      <div class="relative mt-1.5 sm:mt-2 border-t border-white/10 pt-1.5 sm:pt-2">
+        <nav id="mainTabs" class="flex items-center gap-1 overflow-x-auto no-scrollbar pr-6 sm:pr-0">
+          <button type="button" data-tab="log" class="tab-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Log</button>
+          <button type="button" data-tab="court" class="tab-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Court</button>
+          <button type="button" data-tab="players" class="tab-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Players</button>
+          <button type="button" data-tab="rotations" class="tab-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Rotations</button>
+          <button type="button" data-tab="trends" class="tab-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Trends &amp; Review</button>
+          <button type="button" data-tab="pbp" class="tab-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Play-by-Play</button>
+          <button type="button" data-tab="setup" class="tab-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition">Setup &amp; Export</button>
+        </nav>
+        <div class="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-navy-900 to-transparent sm:hidden"></div>
+      </div>
     </div>
   </header>
 
   <!-- Main Content -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-3 py-3 pb-20">
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 py-3 pb-24">
 
     <!-- TAB 1: COURTSIDE LOG -->
     <section id="tab-log" class="tab-panel space-y-3">
@@ -137,42 +108,42 @@
       <div id="officialScoreBanner" class="hidden bg-ice-50 border border-ice-200 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"></div>
 
       <!-- Active Context Banner & Team Events -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div class="flex items-center flex-wrap gap-2">
-          <span class="inline-flex items-center gap-1.5 bg-navy-900 text-white text-xs font-bold px-2.5 py-1 rounded-lg">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 space-y-2.5">
+        <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
+          <span class="inline-flex items-center gap-1.5 bg-navy-900 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">
             <span class="w-2 h-2 rounded-full bg-aqua-400"></span>
             <span id="logContextLabel">Set 1 · Rotation 1</span>
           </span>
-          <span id="logRotScorePill" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg tabular-nums">
+          <span id="logRotScorePill" class="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg tabular-nums">
             This rot: 0 - 0
           </span>
-          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg tabular-nums">
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1.5 rounded-lg tabular-nums">
             <span>Serving:</span>
             <span id="logServerName">Unassigned</span>
             <span id="logServeStreakBadge" class="hidden px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold">Streak: 0</span>
           </span>
-          <span id="logSubsBadge" class="inline-flex items-center gap-1 text-xs font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg tabular-nums">
+          <span id="logSubsBadge" class="inline-flex items-center gap-1 text-xs font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-lg tabular-nums">
             Subs: 0
           </span>
-          <button type="button" id="logSyncNowBtn" title="Sync active match to Google Sheet" class="tap-btn inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1 rounded-lg">
+          <button type="button" id="logSyncNowBtn" title="Sync active match to Google Sheet" class="tap-btn ml-auto min-h-[34px] inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1.5 rounded-lg whitespace-nowrap">
             <span id="logSyncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
             <span id="logSyncLabel">Sheet: Off</span>
           </button>
         </div>
-        <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5">
-          <button type="button" id="btnOppError" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          <button type="button" id="btnOppError" class="tap-btn min-h-[44px] px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1 whitespace-nowrap">
             <span>Opp Error +1</span>
             <span class="text-[9px] font-semibold bg-white/20 px-1 py-0.5 rounded">Us</span>
           </button>
-          <button type="button" id="btnPointConceded" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
+          <button type="button" id="btnPointConceded" class="tap-btn min-h-[44px] px-2.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1 whitespace-nowrap">
             <span>Pt Conceded -1</span>
             <span class="text-[9px] font-semibold bg-white/20 px-1 py-0.5 rounded">Opp</span>
           </button>
-          <button type="button" id="btnTeamBadPass" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
+          <button type="button" id="btnTeamBadPass" class="tap-btn min-h-[44px] px-2.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1 whitespace-nowrap">
             <span>Bad Pass -1</span>
             <span class="text-[9px] font-semibold bg-white/20 px-1 py-0.5 rounded">Opp</span>
           </button>
-          <button type="button" id="btnTeamNoCov" class="tap-btn min-h-[42px] px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1">
+          <button type="button" id="btnTeamNoCov" class="tap-btn min-h-[44px] px-2.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1 whitespace-nowrap">
             <span>No Cov -1</span>
             <span class="text-[9px] font-semibold bg-white/20 px-1 py-0.5 rounded">Opp</span>
           </button>
@@ -187,8 +158,8 @@
             <span class="text-[10px] font-medium text-slate-500 hidden sm:inline">Clockwise: 2→1, 1→6, 6→5, 5→4, 4→3, 3→2</span>
           </div>
           <div class="flex items-center gap-1.5">
-            <button type="button" data-goto="court" class="text-[11px] font-bold text-aqua-600 hover:text-aqua-700 px-2 py-0.5 rounded-lg hover:bg-aqua-50">Edit Lineup</button>
-            <button type="button" id="toggleMiniCourtBtn" class="text-[11px] font-bold text-slate-600 hover:text-navy-900 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200">Hide</button>
+            <button type="button" data-goto="court" class="tap-btn min-h-[34px] text-xs font-bold text-aqua-600 hover:text-aqua-700 px-2.5 py-1 rounded-lg hover:bg-aqua-50">Edit Lineup</button>
+            <button type="button" id="toggleMiniCourtBtn" class="tap-btn min-h-[34px] text-xs font-bold text-slate-600 hover:text-navy-900 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">Hide</button>
           </div>
         </div>
         <div id="miniCourtWrap">
@@ -206,16 +177,21 @@
 
       <!-- Bench Section -->
       <div id="benchSection" class="hidden space-y-2 pt-2">
-        <div class="flex items-center justify-between px-0.5">
-          <h2 id="benchCountHeader" class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Bench / Off Court</h2>
-          <span class="text-[11px] text-slate-400">Tap Sub In to swap onto the court</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <div class="flex items-center gap-2">
+            <h2 id="benchCountHeader" class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Bench / Off Court</h2>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">Tap Sub In to swap onto the court</span>
+          </div>
+          <button type="button" id="toggleFullBenchBtn" class="hidden tap-btn min-h-[32px] text-[11px] font-bold text-slate-600 hover:text-navy-900 bg-white border border-slate-200 hover:bg-slate-50 px-2.5 py-1 rounded-lg">
+            Show Full Cards
+          </button>
         </div>
         <div id="benchLogGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
       </div>
 
       <div id="emptyRosterNotice" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
         <p class="text-sm font-semibold text-slate-600">No players on the roster yet.</p>
-        <button type="button" data-goto="setup" class="mt-3 px-4 py-2 bg-navy-900 text-white text-xs font-bold rounded-xl">Add Players in Setup</button>
+        <button type="button" data-goto="setup" class="mt-3 px-4 py-2.5 bg-navy-900 text-white text-xs font-bold rounded-xl">Add Players in Setup</button>
       </div>
     </section>
 
@@ -306,21 +282,21 @@
         <div class="overflow-x-auto">
           <table class="w-full text-xs sm:text-sm border-collapse min-w-[920px]">
             <thead>
-              <tr class="bg-ice-100 text-navy-900 border-b border-ice-200">
-                <th class="py-2.5 px-3 text-left font-bold sticky left-0 bg-ice-100">Player</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-aqua-100/60">Spikes S/F</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-aqua-100/60">Kill %</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-teal-50 text-teal-900">Share %</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-sky-100/70">Ctr S/F (%)</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-indigo-100/60">Line S/F (%)</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-purple-50 text-purple-900">Into Blk</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-blue-50 text-blue-900">Blk K/S/I</th>
-                <th class="py-2.5 px-2 text-center font-bold">Ace / Bad</th>
-                <th class="py-2.5 px-2 text-center font-bold">Unf. Err</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-orange-50 text-orange-900">Bad Pass</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-red-50 text-red-900">No Cov</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-teal-50 text-teal-900">Best Run</th>
-                <th class="py-2.5 px-2 text-center font-bold bg-aqua-100/70">Net</th>
+              <tr id="playerStatsHeadRow" class="bg-ice-100 text-navy-900 border-b border-ice-200 select-none">
+                <th data-sort="number" class="sort-th cursor-pointer hover:bg-ice-200/70 py-2.5 px-3 text-left font-bold sticky left-0 bg-ice-100 transition">Player <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="spikes" class="sort-th cursor-pointer hover:bg-aqua-100 py-2.5 px-2 text-center font-bold bg-aqua-100/60 transition">Spikes S/F <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="killPct" class="sort-th cursor-pointer hover:bg-aqua-100 py-2.5 px-2 text-center font-bold bg-aqua-100/60 transition">Kill % <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="attackShare" class="sort-th cursor-pointer hover:bg-teal-100 py-2.5 px-2 text-center font-bold bg-teal-50 text-teal-900 transition">Share % <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="centerPct" class="sort-th cursor-pointer hover:bg-sky-100 py-2.5 px-2 text-center font-bold bg-sky-100/70 transition">Ctr S/F (%) <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="linePct" class="sort-th cursor-pointer hover:bg-indigo-100 py-2.5 px-2 text-center font-bold bg-indigo-100/60 transition">Line S/F (%) <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="intoBlock" class="sort-th cursor-pointer hover:bg-purple-100 py-2.5 px-2 text-center font-bold bg-purple-50 text-purple-900 transition">Into Blk <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="blockKill" class="sort-th cursor-pointer hover:bg-blue-100 py-2.5 px-2 text-center font-bold bg-blue-50 text-blue-900 transition">Blk K/S/I <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="serveOk" class="sort-th cursor-pointer hover:bg-ice-200/70 py-2.5 px-2 text-center font-bold transition">Ace / Bad <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="unfErr" class="sort-th cursor-pointer hover:bg-ice-200/70 py-2.5 px-2 text-center font-bold transition">Unf. Err <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="badPass" class="sort-th cursor-pointer hover:bg-orange-100 py-2.5 px-2 text-center font-bold bg-orange-50 text-orange-900 transition">Bad Pass <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="noCoverage" class="sort-th cursor-pointer hover:bg-red-100 py-2.5 px-2 text-center font-bold bg-red-50 text-red-900 transition">No Cov <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="bestServeRun" class="sort-th cursor-pointer hover:bg-teal-100 py-2.5 px-2 text-center font-bold bg-teal-50 text-teal-900 transition">Best Run <span class="sort-ind text-[10px] opacity-60"></span></th>
+                <th data-sort="netImpact" class="sort-th cursor-pointer hover:bg-aqua-100 py-2.5 px-2 text-center font-bold bg-aqua-100/70 transition">Net <span class="sort-ind text-[10px] opacity-60"></span></th>
               </tr>
             </thead>
             <tbody id="playerStatsBody" class="divide-y divide-slate-100 tabular-nums"></tbody>
@@ -329,7 +305,7 @@
         </div>
       </div>
       <p class="text-[11px] text-slate-500 px-1">
-        <strong>Net Impact</strong> = Attack Pts + Blk Kill + Aces - Bad Srv - Unf. Err - Bad Pass - No Cov. <strong>Best Run</strong> = max consecutive team points won while serving. Legacy <em>Serve / Success</em> rows are neutral (non-scoring). <strong>Into Blk</strong> counts in <strong>Total Attacks &amp; Attack Share %</strong>, does <em>not</em> count as a Fail in <strong>Spikes S/F</strong> or <strong>Kill %</strong> (both strictly use Center+Line S / (S+F)), and does <em>not</em> double-count as Pt Conceded. <strong>Blk K/S/I</strong> = Kill (+1 pt) / Soft (0 pts) / Ineffective (0 pts).
+        <strong>Tip:</strong> Click any column header to sort. <strong>Net Impact</strong> = Attack Pts + Blk Kill + Aces - Bad Srv - Unf. Err - Bad Pass - No Cov. <strong>Best Run</strong> = max consecutive team points won while serving. Legacy <em>Serve / Success</em> rows are neutral (non-scoring). <strong>Into Blk</strong> counts in <strong>Total Attacks &amp; Attack Share %</strong>, does <em>not</em> count as a Fail in <strong>Spikes S/F</strong> or <strong>Kill %</strong> (both strictly use Center+Line S / (S+F)), and does <em>not</em> double-count as Pt Conceded. <strong>Blk K/S/I</strong> = Kill (+1 pt) / Soft (0 pts) / Ineffective (0 pts).
       </p>
     </section>
 
@@ -359,14 +335,14 @@
             <thead>
               <tr>
                 <th rowspan="2" class="py-2.5 px-3 bg-ice-50 text-navy-900 font-bold border-b border-r border-slate-200 text-center w-16">Rot</th>
-                <th colspan="5" class="py-2 px-3 bg-slate-600 text-white font-bold text-center border-b border-r border-slate-500">Our points</th>
+                <th colspan="5" class="py-2 px-3 bg-slate-600 text-white font-bold text-center border-b border-r border-slate-500">Our Points</th>
                 <th colspan="6" class="py-2 px-3 bg-aqua-100 text-navy-900 font-bold text-center border-b border-r border-aqua-200">Opponent Points</th>
                 <th colspan="2" class="py-2 px-3 bg-sky-100 text-navy-900 font-bold text-center border-b border-sky-200">Attack Split</th>
               </tr>
               <tr class="text-[11px] font-bold">
                 <th class="py-2 px-2 bg-slate-500 text-white text-center border-b border-slate-400">Attack Pts</th>
                 <th class="py-2 px-2 bg-slate-500 text-white text-center border-b border-slate-400">Block Pts</th>
-                <th class="py-2 px-2 bg-emerald-600 text-white text-center border-b border-emerald-500">Aces</th>
+                <th class="py-2 px-2 bg-slate-600 text-aqua-200 text-center border-b border-slate-500">Aces</th>
                 <th class="py-2 px-2 bg-slate-500 text-white text-center border-b border-slate-400">Opp Error</th>
                 <th class="py-2 px-2 bg-slate-700 text-white text-center border-b border-r border-slate-600">Subtotal</th>
                 <th class="py-2 px-2 bg-aqua-200/80 text-navy-900 text-center border-b border-aqua-200">Pt Conc.</th>
@@ -575,14 +551,14 @@
             <label for="inputSheetSyncUrl" class="block text-xs font-bold text-slate-600 mb-1">Apps Script Web App URL</label>
             <input id="inputSheetSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs sm:text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-aqua-500" />
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" id="testSheetSyncBtn" class="tap-btn flex-1 px-3 py-2 rounded-xl bg-ice-100 hover:bg-ice-200 text-navy-900 border border-ice-200 text-xs font-bold">
-              Test Connection
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="testSheetSyncBtn" class="tap-btn min-h-[38px] px-2.5 py-2 rounded-xl bg-ice-100 hover:bg-ice-200 text-navy-900 border border-ice-200 text-xs font-bold whitespace-nowrap">
+              Test
             </button>
-            <button type="button" id="refreshFromSheetBtn" class="tap-btn flex-1 px-3 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold">
-              Load / Refresh
+            <button type="button" id="refreshFromSheetBtn" class="tap-btn min-h-[38px] px-2.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold whitespace-nowrap">
+              Refresh
             </button>
-            <button type="button" id="syncMatchNowBtn" class="tap-btn flex-1 px-3 py-2 rounded-xl bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold shadow-sm">
+            <button type="button" id="syncMatchNowBtn" class="tap-btn min-h-[38px] px-2.5 py-2 rounded-xl bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold shadow-sm whitespace-nowrap">
               Sync Match
             </button>
           </div>
@@ -595,13 +571,16 @@
             <span class="text-[11px] text-slate-500">(debounced ~2s; stays local if offline)</span>
           </label>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="saveRosterToSheetBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-ice-100 hover:bg-ice-200 text-navy-900 border border-ice-200 text-xs font-bold">
+            <button type="button" id="copyShareLinkBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-aqua-50 hover:bg-aqua-100 text-aqua-600 border border-aqua-200 text-xs font-bold whitespace-nowrap">
+              Copy Team Link
+            </button>
+            <button type="button" id="saveRosterToSheetBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-ice-100 hover:bg-ice-200 text-navy-900 border border-ice-200 text-xs font-bold whitespace-nowrap">
               Save Roster to Sheet
             </button>
-            <a href="https://docs.google.com/spreadsheets/d/1RuL_cenB_ef1X4IGZ9VgNDGABuTCX3dfdO6ycMI7KtU/copy" target="_blank" rel="noopener noreferrer" class="tap-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+            <a href="https://docs.google.com/spreadsheets/d/1RuL_cenB_ef1X4IGZ9VgNDGABuTCX3dfdO6ycMI7KtU/copy" target="_blank" rel="noopener noreferrer" class="tap-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm whitespace-nowrap">
               Make a Copy of Template Sheet ↗
             </a>
-            <button type="button" id="copyAppsScriptBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold">
+            <button type="button" id="copyAppsScriptBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold whitespace-nowrap">
               Copy Apps Script Code (Code.gs)
             </button>
             <span id="sheetSyncStatusText" class="text-[11px] font-medium text-slate-500"></span>
@@ -626,7 +605,7 @@
             <li>Open your <strong>Catchball Match Stats Tracker</strong> Google Sheet and go to <strong>Extensions → Apps Script</strong>.</li>
             <li>Replace the placeholder code with what <strong>Copy Apps Script Code</strong> copies to your clipboard, then click <strong>Save</strong>.</li>
             <li>Click <strong>Deploy → New deployment</strong>, choose type <strong>Web app</strong>, set <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>, then click <strong>Deploy</strong> and authorize access.</li>
-            <li>Paste the generated <code class="bg-white border border-slate-200 px-1 rounded">/exec</code> URL above and click <strong>Test Connection</strong>.</li>
+            <li>Paste the generated <code class="bg-white border border-slate-200 px-1 rounded">/exec</code> URL above and click <strong>Test</strong>.</li>
           </ol>
         </details>
       </div>
@@ -672,13 +651,9 @@
           </div>
 
           <div class="pt-2 border-t border-slate-100">
-            <label class="flex items-start gap-2.5 cursor-pointer select-none">
-              <input id="toggleServeAsUnf" type="checkbox" class="mt-0.5 w-4 h-4 accent-aqua-600 rounded" />
-              <div>
-                <div class="text-xs font-bold text-slate-800">Bad Serve always adds +1 Opponent Point</div>
-                <div class="text-[11px] text-slate-500">Each <strong>Bad Srv -1</strong> is tracked in its own <strong>Bad Serve</strong> column under Opponent Points (never double-counted). Optional: also label it under Unf. Err in older CSV workflows.</div>
-              </div>
-            </label>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600 leading-relaxed">
+              <strong class="text-navy-900">Scoring Rules:</strong> Every <strong>Bad Srv -1</strong> unconditionally adds <strong>+1 Opponent Point</strong> (tracked in its own <strong>Bad Serve</strong> column; never double-counted). Both per-player and team <strong>No Cov -1</strong> add <strong>+1 Opponent Point</strong>, and <strong>Into Blk</strong> stays excluded from Kill %.
+            </div>
           </div>
         </div>
 
@@ -737,7 +712,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-extrabold text-navy-900 uppercase tracking-wider">Roster (Numbers &amp; Names)</h2>
-            <p class="text-[11px] text-slate-500">Pre-seeded with your 18-player roster. Edit names, numbers, or add/remove players anytime.</p>
+            <p class="text-[11px] text-slate-500">Add players manually, bulk-paste a list, or load them automatically from your connected Google Sheet.</p>
           </div>
           <button type="button" data-goto="court" class="tap-btn px-3 py-1.5 rounded-xl bg-ice-100 hover:bg-ice-200 text-navy-900 text-xs font-bold border border-ice-200">
             Open Starting Lineup Court →
@@ -808,8 +783,11 @@
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast" class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200 no-print">
-    <div id="toastInner" class="bg-navy-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200 no-print max-w-[92vw]">
+    <div id="toastInner" class="pointer-events-auto bg-navy-900 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg flex items-center gap-2.5">
+      <span id="toastMsg" class="truncate"></span>
+      <button type="button" id="toastUndoBtn" class="hidden shrink-0 px-2 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-[11px] font-extrabold tracking-wide transition">Undo</button>
+    </div>
   </div>
 
   <!-- Connect Your Google Sheet Onboarding Overlay -->
@@ -913,6 +891,7 @@
           activeRotation: 1,
           activeTab: 'log',
           showMiniCourt: true,
+          showFullBenchCards: false,
           huddleMode: false,
           reviewScope: 'current',
           deepDivePlayer: '',
@@ -970,20 +949,32 @@
 
       function normalizeEvents(list) {
         if (!Array.isArray(list)) return [];
-        return list.filter(ev => ev && typeof ev === 'object').map(ev => ({
-          id: ev.id || makeId(),
-          timestamp: ev.timestamp || new Date().toISOString(),
-          date: ev.date || getTodayISO(),
-          match: ev.match || 'Match',
-          tier: ev.tier || 'Gold',
-          set: Math.min(MAX_SETS, Math.max(1, Number(ev.set) || 1)),
-          rotation: Math.min(6, Math.max(1, Number(ev.rotation) || 1)),
-          player: ev.player != null ? String(ev.player) : 'Team',
-          playerName: ev.playerName != null ? String(ev.playerName) : '',
-          statType: ev.statType || ev.stat || 'Unforced Error',
-          zone: ev.zone != null ? String(ev.zone) : '',
-          outcome: ev.outcome || 'Error'
-        }));
+        return list.filter(ev => ev && typeof ev === 'object').map(ev => {
+          const clean = {
+            id: ev.id || makeId(),
+            timestamp: ev.timestamp || new Date().toISOString(),
+            date: ev.date || getTodayISO(),
+            match: ev.match || 'Match',
+            tier: ev.tier || 'Gold',
+            set: Math.min(MAX_SETS, Math.max(1, Number(ev.set) || 1)),
+            rotation: Math.min(6, Math.max(1, Number(ev.rotation) || 1)),
+            player: ev.player != null ? String(ev.player) : 'Team',
+            playerName: ev.playerName != null ? String(ev.playerName) : '',
+            statType: ev.statType || ev.stat || 'Unforced Error',
+            zone: ev.zone != null ? String(ev.zone) : '',
+            outcome: ev.outcome || 'Error'
+          };
+          if (ev._subMeta && typeof ev._subMeta === 'object') {
+            clean._subMeta = {
+              set: Math.min(MAX_SETS, Math.max(1, Number(ev._subMeta.set) || clean.set)),
+              startZone: Math.min(6, Math.max(1, Number(ev._subMeta.startZone) || 1)),
+              liveZone: ev._subMeta.liveZone ? Math.min(6, Math.max(1, Number(ev._subMeta.liveZone))) : undefined,
+              oldVal: ev._subMeta.oldVal != null ? String(ev._subMeta.oldVal) : '',
+              newVal: ev._subMeta.newVal != null ? String(ev._subMeta.newVal) : ''
+            };
+          }
+          return clean;
+        });
       }
 
       function normalizeArchive(list, fallbackSeed) {
@@ -1050,6 +1041,15 @@
       let pendingModalAction = null;
       let toastTimer = null;
       let lastFlashEventId = null;
+      let playerSort = { col: 'default', dir: 'desc' };
+
+      function triggerHaptic(ms) {
+        try {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(ms || 12);
+          }
+        } catch (e) {}
+      }
 
       function syncCurrentToArchive() {
         if (!state || !state.matchId) return;
@@ -1100,6 +1100,7 @@
       const APPS_SCRIPT_CODE = "/**\n * Catchball Match Stats Tracker \u2014 Generic Google Apps Script Backend\n * Works with ANY copy of the Catchball Match Stats Tracker spreadsheet!\n *\n * Tabs read/written automatically:\n *   - Roster    (A1:D -> Player #, Player Name, Team, Active)\n *   - Matches   (A1:K -> Date, Time, Opponent, Tier, S1 Us, S1 Opp, S2 Us, S2 Opp, S3 Us, S3 Opp, Result Note)\n *   - Match Log (A4:J4 headers, data starts at row 5)\n *\n * Deploy via: Extensions -> Apps Script -> Deploy -> New deployment\n *   Type: Web app | Execute as: Me | Who has access: Anyone\n */\n\nconst SHEET_LOG = 'Match Log';\nconst SHEET_ROSTER = 'Roster';\nconst SHEET_MATCHES = 'Matches';\nconst LOG_START_ROW = 5;\nconst LOG_COLS = 10;\n\nfunction getSpreadsheet_() {\n  return SpreadsheetApp.getActiveSpreadsheet();\n}\n\nfunction normalizeDateCell_(val) {\n  if (!val) return '';\n  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {\n    const tz = Session.getScriptTimeZone() || 'America/New_York';\n    return Utilities.formatDate(val, tz, 'yyyy-MM-dd');\n  }\n  const s = String(val).trim();\n  const m = s.match(/^(\\d{4}-\\d{2}-\\d{2})/);\n  return m ? m[1] : s;\n}\n\nfunction formatTimeCell_(val) {\n  if (!val) return '';\n  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {\n    const tz = Session.getScriptTimeZone() || 'America/New_York';\n    return Utilities.formatDate(val, tz, 'h:mm a');\n  }\n  return String(val).trim();\n}\n\nfunction jsonOut_(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction readRoster_(ss) {\n  const sh = ss.getSheetByName(SHEET_ROSTER);\n  if (!sh) return { roster: [], teamName: '' };\n  const lastRow = sh.getLastRow();\n  if (lastRow < 2) return { roster: [], teamName: '' };\n  const values = sh.getRange(2, 1, lastRow - 1, 4).getValues();\n  const roster = [];\n  let teamName = '';\n  for (let i = 0; i < values.length; i++) {\n    const num = String(values[i][0] || '').trim();\n    const name = String(values[i][1] || '').trim();\n    const team = String(values[i][2] || '').trim();\n    const activeRaw = String(values[i][3] || 'YES').trim().toUpperCase();\n    if (!num) continue;\n    if (activeRaw === 'NO' || activeRaw === 'FALSE' || activeRaw === '0') continue;\n    if (!teamName && team) teamName = team;\n    roster.push({\n      id: 'p_' + num,\n      number: num,\n      name: name,\n      team: team\n    });\n  }\n  return { roster: roster, teamName: teamName };\n}\n\nfunction readMatches_(ss) {\n  const sh = ss.getSheetByName(SHEET_MATCHES);\n  if (!sh) return [];\n  const lastRow = sh.getLastRow();\n  if (lastRow < 2) return [];\n  const values = sh.getRange(2, 1, lastRow - 1, 11).getValues();\n  const matches = [];\n  for (let i = 0; i < values.length; i++) {\n    const r = values[i];\n    const date = normalizeDateCell_(r[0]);\n    const opponent = String(r[2] || '').trim();\n    if (!date && !opponent) continue;\n    const time = formatTimeCell_(r[1]);\n    const tier = String(r[3] || 'Gold').trim();\n    const s1u = r[4] !== '' && r[4] != null ? Number(r[4]) : null;\n    const s1o = r[5] !== '' && r[5] != null ? Number(r[5]) : null;\n    const s2u = r[6] !== '' && r[6] != null ? Number(r[6]) : null;\n    const s2o = r[7] !== '' && r[7] != null ? Number(r[7]) : null;\n    const s3u = r[8] !== '' && r[8] != null ? Number(r[8]) : null;\n    const s3o = r[9] !== '' && r[9] != null ? Number(r[9]) : null;\n    const resultNote = String(r[10] || '').trim();\n\n    const sets = {};\n    let totalUs = 0, totalOpp = 0;\n    if (s1u !== null && s1o !== null && !isNaN(s1u) && !isNaN(s1o)) { sets[1] = { us: s1u, opp: s1o }; totalUs += s1u; totalOpp += s1o; }\n    if (s2u !== null && s2o !== null && !isNaN(s2u) && !isNaN(s2o)) { sets[2] = { us: s2u, opp: s2o }; totalUs += s2u; totalOpp += s2o; }\n    if (s3u !== null && s3o !== null && !isNaN(s3u) && !isNaN(s3o)) { sets[3] = { us: s3u, opp: s3o }; totalUs += s3u; totalOpp += s3o; }\n\n    const matchName = opponent.toLowerCase().indexOf('vs.') === 0 ? opponent : ('vs. ' + opponent);\n    const diff = totalUs - totalOpp;\n    const hasScores = Object.keys(sets).length > 0;\n    const officialScore = hasScores ? {\n      result: (resultNote ? resultNote + ' ' : '') + '(' + totalUs + '-' + totalOpp + ', ' + (diff > 0 ? '+' + diff : diff) + ')',\n      totalUs: totalUs,\n      totalOpp: totalOpp,\n      sets: sets\n    } : null;\n\n    const slug = (date + '_' + opponent).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');\n    matches.push({\n      id: 'match_' + slug,\n      date: date,\n      time: time,\n      name: matchName,\n      opponent: opponent,\n      tier: tier,\n      officialScore: officialScore,\n      resultNote: resultNote\n    });\n  }\n  return matches;\n}\n\nfunction readLogEvents_(ss) {\n  const sh = ss.getSheetByName(SHEET_LOG);\n  if (!sh) return [];\n  const lastRow = sh.getLastRow();\n  if (lastRow < LOG_START_ROW) return [];\n  const count = lastRow - LOG_START_ROW + 1;\n  const values = sh.getRange(LOG_START_ROW, 1, count, LOG_COLS).getValues();\n  const events = [];\n  for (let i = 0; i < values.length; i++) {\n    const r = values[i];\n    const isBlank = r.every(function (c) { return String(c || '').trim() === ''; });\n    if (isBlank) continue;\n    const matchStr = String(r[1] || '').trim();\n    if (matchStr.indexOf('EXAMPLE') === 0) continue;\n    events.push({\n      id: 'gs_' + (LOG_START_ROW + i),\n      date: normalizeDateCell_(r[0]),\n      match: matchStr,\n      tier: String(r[2] || 'Gold').trim(),\n      set: Number(r[3]) || 1,\n      rotation: Number(r[4]) || 1,\n      player: String(r[5] || 'Team').trim(),\n      playerName: String(r[6] || '').trim(),\n      statType: String(r[7] || '').trim(),\n      zone: String(r[8] || '').trim(),\n      outcome: String(r[9] || '').trim()\n    });\n  }\n  return events;\n}\n\nfunction doGet(e) {\n  try {\n    const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action).toLowerCase() : 'load';\n    const ss = getSpreadsheet_();\n    const sheetTitle = ss.getName();\n    if (action === 'ping') {\n      const sh = ss.getSheetByName(SHEET_LOG);\n      const rowCount = sh && sh.getLastRow() >= LOG_START_ROW ? sh.getLastRow() - LOG_START_ROW + 1 : 0;\n      return jsonOut_({ ok: true, sheet: SHEET_LOG, sheetTitle: sheetTitle, rowCount: rowCount });\n    }\n    const rosterData = readRoster_(ss);\n    const matches = readMatches_(ss);\n    const events = readLogEvents_(ss);\n    return jsonOut_({\n      ok: true,\n      sheetTitle: sheetTitle,\n      teamName: rosterData.teamName,\n      roster: rosterData.roster,\n      matches: matches,\n      events: events,\n      rowCount: events.length\n    });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  }\n}\n\nfunction doPost(e) {\n  const lock = LockService.getScriptLock();\n  try {\n    lock.waitLock(10000);\n    if (!e || !e.postData || !e.postData.contents) {\n      return jsonOut_({ ok: false, error: 'Empty request body.' });\n    }\n    const payload = JSON.parse(e.postData.contents);\n    const action = payload.action || 'replace_match';\n    const ss = getSpreadsheet_();\n\n    if (action === 'save_roster') {\n      let sh = ss.getSheetByName(SHEET_ROSTER);\n      if (!sh) {\n        sh = ss.insertSheet(SHEET_ROSTER);\n        sh.getRange(1, 1, 1, 4).setValues([['Player #', 'Player Name', 'Team', 'Active']]);\n      }\n      const list = Array.isArray(payload.roster) ? payload.roster : [];\n      const teamName = String(payload.teamName || '').trim();\n      const lastRow = sh.getLastRow();\n      if (lastRow >= 2) sh.getRange(2, 1, lastRow - 1, 4).clearContent();\n      const rows = list.filter(function (p) { return p && p.number != null && String(p.number).trim() !== ''; })\n        .map(function (p) {\n          return [String(p.number).trim(), String(p.name || '').trim(), String(p.team || teamName || '').trim(), 'YES'];\n        });\n      if (rows.length > 0) sh.getRange(2, 1, rows.length, 4).setValues(rows);\n      return jsonOut_({ ok: true, action: action, saved: rows.length });\n    }\n\n    if (action === 'save_match') {\n      let sh = ss.getSheetByName(SHEET_MATCHES);\n      if (!sh) {\n        sh = ss.insertSheet(SHEET_MATCHES);\n        sh.getRange(1, 1, 1, 11).setValues([['Date', 'Time', 'Opponent', 'Tier', 'S1 Us', 'S1 Opp', 'S2 Us', 'S2 Opp', 'S3 Us', 'S3 Opp', 'Result Note']]);\n      }\n      const m = payload.match || payload;\n      const date = normalizeDateCell_(m.date);\n      const time = String(m.time || '').trim();\n      const opp = String(m.opponent || m.name || '').replace(/^vs\\.\\s*/i, '').trim();\n      const tier = String(m.tier || 'Gold').trim();\n      const sets = (m.officialScore && m.officialScore.sets) ? m.officialScore.sets : {};\n      const row = [\n        date, time, opp, tier,\n        sets[1] ? sets[1].us : '', sets[1] ? sets[1].opp : '',\n        sets[2] ? sets[2].us : '', sets[2] ? sets[2].opp : '',\n        sets[3] ? sets[3].us : '', sets[3] ? sets[3].opp : '',\n        String(m.resultNote || '').trim()\n      ];\n      const lastRow = sh.getLastRow();\n      let updated = false;\n      if (lastRow >= 2 && date && opp) {\n        const existing = sh.getRange(2, 1, lastRow - 1, 3).getValues();\n        for (let i = 0; i < existing.length; i++) {\n          if (normalizeDateCell_(existing[i][0]) === date && String(existing[i][2] || '').trim() === opp) {\n            sh.getRange(2 + i, 1, 1, 11).setValues([row]);\n            updated = true;\n            break;\n          }\n        }\n      }\n      if (!updated) sh.getRange(Math.max(2, lastRow + 1), 1, 1, 11).setValues([row]);\n      return jsonOut_({ ok: true, action: action, updated: updated });\n    }\n\n    // Default: replace_match / append on Match Log\n    const sheet = ss.getSheetByName(SHEET_LOG);\n    if (!sheet) throw new Error('Sheet \"' + SHEET_LOG + '\" not found.');\n    const incomingRows = Array.isArray(payload.rows) ? payload.rows : [];\n    const cleanRows = incomingRows.map(function (r) {\n      const arr = Array.isArray(r) ? r.slice(0, LOG_COLS) : [];\n      while (arr.length < LOG_COLS) arr.push('');\n      return arr;\n    });\n\n    let deleted = 0;\n    if (action === 'replace_match') {\n      const targetDate = normalizeDateCell_(payload.date);\n      const targetMatch = String(payload.match || '').trim();\n      if (!targetDate || !targetMatch) {\n        return jsonOut_({ ok: false, error: 'replace_match requires date and match fields.' });\n      }\n      const lastRow = sheet.getLastRow();\n      if (lastRow >= LOG_START_ROW) {\n        const count = lastRow - LOG_START_ROW + 1;\n        const values = sheet.getRange(LOG_START_ROW, 1, count, LOG_COLS).getValues();\n        const kept = [];\n        for (let i = 0; i < values.length; i++) {\n          const row = values[i];\n          const isBlank = row.every(function (c) { return String(c || '').trim() === ''; });\n          if (isBlank) continue;\n          if (normalizeDateCell_(row[0]) === targetDate && String(row[1] || '').trim() === targetMatch) {\n            deleted++;\n          } else {\n            kept.push(row);\n          }\n        }\n        sheet.getRange(LOG_START_ROW, 1, count, LOG_COLS).clearContent();\n        const finalRows = kept.concat(cleanRows);\n        if (finalRows.length > 0) {\n          sheet.getRange(LOG_START_ROW, 1, finalRows.length, LOG_COLS).setValues(finalRows);\n        }\n        return jsonOut_({ ok: true, action: action, date: targetDate, match: targetMatch, deleted: deleted, added: cleanRows.length, totalRows: finalRows.length });\n      }\n    }\n\n    if (cleanRows.length > 0) {\n      const startRow = Math.max(LOG_START_ROW, sheet.getLastRow() + 1);\n      sheet.getRange(startRow, 1, cleanRows.length, LOG_COLS).setValues(cleanRows);\n    }\n    const newLastRow = sheet.getLastRow();\n    const totalRows = newLastRow >= LOG_START_ROW ? newLastRow - LOG_START_ROW + 1 : 0;\n    return jsonOut_({ ok: true, action: action, deleted: deleted, added: cleanRows.length, totalRows: totalRows });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  } finally {\n    try { lock.releaseLock(); } catch (err) {}\n  }\n}\n";
       let autoSyncTimer = null;
       let syncInFlight = false;
+      let syncPendingAfterFlight = false;
       let syncRuntimeState = 'idle'; // idle | syncing | ok | error
 
       function getSyncUrl() {
@@ -1201,8 +1202,9 @@
         incomingMatches.forEach(m => {
           if (!m || !m.date) return;
           const mName = m.name || ('vs. ' + (m.opponent || 'Opponent'));
-          const existing = state.seasonArchive.find(x => makeKey(x.date, x.name) === makeKey(m.date, mName));
-          byKey.set(makeKey(m.date, mName), {
+          const k = makeKey(m.date, mName);
+          const existing = state.seasonArchive.find(x => makeKey(x.date, x.name) === k);
+          byKey.set(k, {
             id: m.id || (existing ? existing.id : makeId()),
             name: mName,
             date: m.date,
@@ -1218,18 +1220,28 @@
         incomingEvents.forEach(ev => {
           const k = makeKey(ev.date, ev.match);
           if (!byKey.has(k)) {
+            const existing = state.seasonArchive.find(x => makeKey(x.date, x.name) === k);
             byKey.set(k, {
-              id: 'match_' + safeSlug(ev.date + '_' + ev.match),
+              id: existing ? existing.id : ('match_' + safeSlug(ev.date + '_' + ev.match)),
               name: ev.match || 'vs. Opponent',
               date: ev.date || getTodayISO(),
-              time: '',
-              tier: ev.tier || 'Gold',
-              officialScore: null,
-              lineups: { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() },
+              time: existing ? (existing.time || '') : '',
+              tier: ev.tier || (existing ? existing.tier : 'Gold'),
+              officialScore: existing ? (existing.officialScore || null) : null,
+              lineups: existing && existing.lineups ? existing.lineups : { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() },
               events: []
             });
           }
           byKey.get(k).events.push(ev);
+        });
+
+        // Preserve unsynced local-only matches that have logged events
+        state.seasonArchive.forEach(localMatch => {
+          if (!localMatch || !localMatch.events || localMatch.events.length === 0) return;
+          const k = makeKey(localMatch.date, localMatch.name);
+          if (!byKey.has(k)) {
+            byKey.set(k, localMatch);
+          }
         });
 
         if (byKey.size > 0) {
@@ -1364,8 +1376,12 @@
           if (!silent) showToast('Add your Apps Script URL in Setup & Export first', 'error');
           return;
         }
-        if (syncInFlight) return;
+        if (syncInFlight) {
+          syncPendingAfterFlight = true;
+          return;
+        }
         syncInFlight = true;
+        syncPendingAfterFlight = false;
         syncRuntimeState = 'syncing';
         renderSyncStatus();
         const exported = buildMatchLogExport(state.events);
@@ -1424,14 +1440,23 @@
           }
         } finally {
           syncInFlight = false;
+          if (syncPendingAfterFlight) {
+            syncPendingAfterFlight = false;
+            setTimeout(() => syncActiveMatchToSheet(true), 250);
+          }
         }
       }
 
-      function showToast(msg, tone) {
+      function showToast(msg, tone, opts) {
         const wrap = document.getElementById('toast');
         const inner = document.getElementById('toastInner');
-        inner.textContent = msg;
-        inner.className = 'text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap ' +
+        const msgEl = document.getElementById('toastMsg');
+        const undoEl = document.getElementById('toastUndoBtn');
+        const canUndo = Boolean(opts && opts.undoable && state.events.length > 0);
+        if (msgEl) msgEl.textContent = msg;
+        else inner.textContent = msg;
+        if (undoEl) undoEl.classList.toggle('hidden', !canUndo);
+        inner.className = 'pointer-events-auto text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg flex items-center gap-2.5 ' +
           (tone === 'error' ? 'bg-rose-600' : tone === 'success' ? 'bg-emerald-600' : 'bg-navy-900');
         wrap.classList.remove('opacity-0');
         wrap.classList.add('opacity-100');
@@ -1439,7 +1464,7 @@
         toastTimer = setTimeout(() => {
           wrap.classList.remove('opacity-100');
           wrap.classList.add('opacity-0');
-        }, 2100);
+        }, canUndo ? 3000 : 2100);
       }
 
       function openConfirm(title, message, onConfirm) {
@@ -1570,14 +1595,30 @@
         return CLOCKWISE_CYCLE[(idx - steps + 6) % 6];
       }
 
-      function getActiveCourtMap(setNum, rotation) {
-        const lineup = state.lineups[setNum] || defaultLineup();
+      function getActiveCourtMapFromLineups(lineupsObj, setNum, rotation) {
+        const lineup = (lineupsObj && lineupsObj[setNum]) || defaultLineup();
         const result = {};
         for (let z = 1; z <= 6; z++) {
           const startZ = getStartZoneForLiveZone(z, rotation);
           result[z] = lineup[startZ] ? String(lineup[startZ]) : '';
         }
         return result;
+      }
+
+      function getActiveCourtMap(setNum, rotation) {
+        return getActiveCourtMapFromLineups(state.lineups, setNum, rotation);
+      }
+
+      function getLineupsForEvent(ev) {
+        const evDate = String(ev.date || '').trim();
+        const evMatch = String(ev.match || '').trim().toLowerCase();
+        if (evDate === String(state.matchDate || '').trim() && evMatch === String(state.matchName || '').trim().toLowerCase()) {
+          return state.lineups;
+        }
+        const archived = state.seasonArchive.find(m =>
+          String(m.date || '').trim() === evDate && String(m.name || '').trim().toLowerCase() === evMatch
+        );
+        return archived && archived.lineups ? archived.lineups : null;
       }
 
       function assignPlayerToStartZone(setNum, startZone, playerNum) {
@@ -1599,6 +1640,7 @@
             lineup[startZone] = newVal;
             saveState();
             renderAll();
+            triggerHaptic(10);
             showToast(`Swapped ${formatPlayerShort(newVal)} (Z${existingZone} ↔ Z${startZone})`, 'success');
             return;
           }
@@ -1621,16 +1663,18 @@
             statType: 'Substitution',
             zone: `Z${liveZone}`,
             outcome: `In: #${newVal}${inName ? ' ' + inName : ''} / Out: #${oldVal}${outName ? ' ' + outName : ''}`,
-            _subMeta: { set: Number(setNum), startZone: Number(startZone), oldVal, newVal }
+            _subMeta: { set: Number(setNum), startZone: Number(startZone), liveZone, oldVal, newVal }
           });
           saveState();
           renderAll();
-          showToast(`Sub (Z${liveZone}): In #${newVal} / Out #${oldVal}`, 'success');
+          triggerHaptic(15);
+          showToast(`Sub (Z${liveZone}): In #${newVal} / Out #${oldVal}`, 'success', { undoable: true });
           scheduleAutoSync();
           return;
         }
         saveState();
         renderAll();
+        triggerHaptic(10);
         if (newVal) showToast(`Assigned ${formatPlayerShort(newVal)} to Zone ${startZone}`, 'success');
       }
 
@@ -1722,25 +1766,37 @@
         lastFlashEventId = ev.id;
         saveState();
         renderAll();
+        triggerHaptic(12);
         const who = playerNumber === 'Team' ? 'Team' : formatPlayerShort(playerNumber);
-        const bad = outcome === 'Error' || outcome === 'Opp Point' || outcome === 'Fail';
-        showToast(`${who} · ${label} (S${ev.set} R${ev.rotation})`, bad ? 'error' : 'success');
+        const bad = outcome === 'Error' || outcome === 'Opp Point' || outcome === 'Fail' || outcome === 'Point Lost';
+        showToast(`${who} · ${label} (S${ev.set} R${ev.rotation})`, bad ? 'error' : 'success', { undoable: true });
         scheduleAutoSync();
       }
 
       function undoLast() {
         if (state.events.length === 0) return;
         const removed = state.events.pop();
-        if (removed.statType === 'Substitution' && removed._subMeta) {
-          const m = removed._subMeta;
-          if (state.lineups[m.set]) {
-            state.lineups[m.set][m.startZone] = m.oldVal;
+        triggerHaptic(15);
+        if (removed.statType === 'Substitution') {
+          let meta = removed._subMeta;
+          if (!meta) {
+            const zMatch = String(removed.zone || '').match(/^Z([1-6])$/i);
+            const outMatch = String(removed.outcome || '').match(/Out:\s*#([^\s/]+)/i);
+            if (zMatch && outMatch) {
+              const liveZ = Number(zMatch[1]);
+              const startZ = getStartZoneForLiveZone(liveZ, Number(removed.rotation) || 1);
+              meta = { set: Number(removed.set) || 1, startZone: startZ, liveZone: liveZ, oldVal: outMatch[1] };
+            }
           }
-          saveState();
-          renderAll();
-          showToast(`Undid Sub: Restored #${m.oldVal} (Z${m.startZone})`);
-          scheduleAutoSync();
-          return;
+          if (meta && state.lineups[meta.set]) {
+            state.lineups[meta.set][meta.startZone] = meta.oldVal;
+            const dispZone = meta.liveZone || (((Number(meta.startZone) - (Number(removed.rotation) - 1) + 5) % 6) + 1);
+            saveState();
+            renderAll();
+            showToast(`Undid Sub: Restored #${meta.oldVal} (Z${dispZone})`);
+            scheduleAutoSync();
+            return;
+          }
         }
         saveState();
         renderAll();
@@ -1797,6 +1853,7 @@
           const key = `${ev.date || ''}|${ev.match || ''}|S${ev.set}|R${ev.rotation}`;
           if (key !== lastKey) {
             currentStreak = 0;
+            currentServer = '';
             lastKey = key;
           }
 
@@ -1805,7 +1862,8 @@
             srvNum = String(ev.player);
           } else {
             try {
-              const cm = (typeof getActiveCourtMap === 'function') ? getActiveCourtMap(Number(ev.set) || 1, Number(ev.rotation) || 1) : {};
+              const evLineups = getLineupsForEvent(ev);
+              const cm = evLineups ? getActiveCourtMapFromLineups(evLineups, Number(ev.set) || 1, Number(ev.rotation) || 1) : {};
               if (cm && cm[1]) srvNum = String(cm[1]);
             } catch (e) {}
           }
@@ -1821,7 +1879,7 @@
               if (currentStreak > bestOverall.run) {
                 bestOverall = {
                   player: srvNum,
-                  name: (typeof getPlayerName === 'function' ? getPlayerName(srvNum) : '') || ev.playerName || '',
+                  name: (typeof getPlayerName === 'function' ? getPlayerName(srvNum) : '') || (ev.player === srvNum ? ev.playerName : '') || '',
                   run: currentStreak
                 };
               }
@@ -1831,7 +1889,7 @@
           }
         });
 
-        return { currentStreak, currentServer, bestRunByPlayer, bestOverall };
+        return { currentStreak, currentServer, lastKey, bestRunByPlayer, bestOverall };
       }
 
       function emptyPlayerStat(number, name) {
@@ -1918,7 +1976,6 @@
             centerS: 0, centerF: 0, lineS: 0, lineF: 0
           };
         }
-        const countServeAsUnf = !!state.settings.countFailedServeAsUnfErr;
 
         events.forEach(ev => {
           const r = Number(ev.rotation);
@@ -1952,7 +2009,6 @@
         let attackPts = 0, attacks = 0, centerS = 0, centerF = 0, lineS = 0, lineF = 0;
         let blockS = 0, blockF = 0, blockKill = 0, blockSoft = 0, blockIneff = 0, intoBlock = 0, serveS = 0, serveF = 0;
         let oppErr = 0, ptConceded = 0, unfErr = 0, badPass = 0, noCoverage = 0;
-        const countServeAsUnf = !!state.settings.countFailedServeAsUnfErr;
 
         events.forEach(ev => {
           const isSuccess = ev.outcome === 'Success' || ev.outcome === 'Point';
@@ -2118,13 +2174,13 @@
         `;
 
         const right = document.createElement('div');
-        right.className = 'flex items-center gap-1 shrink-0';
+        right.className = 'flex items-center gap-1.5 shrink-0';
 
         const swapBtn = document.createElement('button');
         swapBtn.type = 'button';
-        swapBtn.className = 'tap-btn text-[10px] font-bold px-2 py-1 rounded-lg border ' +
+        swapBtn.className = 'tap-btn min-h-[34px] text-[11px] font-bold px-2.5 py-1 rounded-lg border ' +
           (isBench
-            ? 'bg-aqua-50 hover:bg-aqua-100 text-aqua-700 border-aqua-200'
+            ? 'bg-aqua-50 hover:bg-aqua-100 text-aqua-600 border-aqua-200'
             : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200');
         swapBtn.textContent = isBench ? 'Sub In' : 'Sub';
         swapBtn.addEventListener('click', () => {
@@ -2133,7 +2189,7 @@
         });
 
         const pctBadge = document.createElement('span');
-        pctBadge.className = 'text-[11px] font-extrabold text-aqua-600 bg-aqua-50 border border-aqua-200 px-1.5 py-0.5 rounded-lg tabular-nums';
+        pctBadge.className = 'text-[11px] font-extrabold text-aqua-600 bg-aqua-50 border border-aqua-200 px-1.5 py-1 rounded-lg tabular-nums';
         pctBadge.textContent = pct(st.centerS + st.lineS, st.centerS + st.centerF + st.lineS + st.lineF);
 
         right.appendChild(swapBtn);
@@ -2154,7 +2210,7 @@
           const b = document.createElement('button');
           b.type = 'button';
           b.className = `tap-btn min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center leading-tight shadow-sm ${a.cls}`;
-          b.innerHTML = `<span class="text-[11px] font-extrabold">${a.label}</span><span class="text-[9px] opacity-85 font-semibold">${a.sub}</span>`;
+          b.innerHTML = `<span class="text-[11px] font-extrabold whitespace-nowrap">${a.label}</span><span class="text-[9px] opacity-85 font-semibold">${a.sub}</span>`;
           b.addEventListener('click', () => logEvent(player.number, a.stat, a.zone, a.outcome, a.toast));
           winRow.appendChild(b);
         });
@@ -2172,8 +2228,8 @@
         neutralActions.forEach(a => {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = `tap-btn min-h-[42px] px-0.5 py-1 rounded-xl flex flex-col items-center justify-center leading-tight ${a.cls}`;
-          b.innerHTML = `<span class="text-[11px] font-extrabold">${a.label}</span><span class="text-[9px] opacity-80 font-medium">${a.sub}</span>`;
+          b.className = `tap-btn min-h-[44px] px-0.5 py-1 rounded-xl flex flex-col items-center justify-center leading-tight ${a.cls}`;
+          b.innerHTML = `<span class="text-[10px] sm:text-[11px] font-extrabold tracking-tight whitespace-nowrap">${a.label}</span><span class="text-[9px] opacity-80 font-medium">${a.sub}</span>`;
           b.addEventListener('click', () => logEvent(player.number, a.stat, a.zone, a.outcome, a.toast));
           neutralRow.appendChild(b);
         });
@@ -2190,8 +2246,8 @@
         lossActions.forEach(a => {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = `tap-btn min-h-[42px] px-1 py-1 rounded-xl flex flex-col items-center justify-center leading-tight shadow-sm ${a.cls}`;
-          b.innerHTML = `<span class="text-[11px] font-extrabold">${a.label}</span><span class="text-[9px] opacity-85 font-semibold">${a.sub}</span>`;
+          b.className = `tap-btn min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center leading-tight shadow-sm ${a.cls}`;
+          b.innerHTML = `<span class="text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap">${a.label}</span><span class="text-[9px] opacity-85 font-semibold">${a.sub}</span>`;
           b.addEventListener('click', () => logEvent(player.number, a.stat, a.zone, a.outcome, a.toast));
           lossRow.appendChild(b);
         });
@@ -2200,6 +2256,27 @@
         card.appendChild(winRow);
         card.appendChild(neutralRow);
         card.appendChild(lossRow);
+        return card;
+      }
+
+      function buildCompactBenchCard(player, st) {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 px-3 py-2.5 flex items-center justify-between gap-2';
+        card.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-8 h-8 rounded-xl bg-slate-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums">#${escapeHtml(player.number)}</span>
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-navy-900 truncate">${escapeHtml(player.name || `Player ${player.number}`)}</div>
+              <div class="text-[10px] font-medium text-slate-500 tabular-nums">
+                S/F ${st.centerS + st.lineS}/${st.centerF + st.lineF} · Net ${st.netImpact > 0 ? '+' + st.netImpact : st.netImpact}
+              </div>
+            </div>
+          </div>
+          <button type="button" class="bench-sub-btn tap-btn shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl bg-aqua-50 hover:bg-aqua-100 text-aqua-600 border border-aqua-200 text-xs font-extrabold">
+            Sub In
+          </button>
+        `;
+        card.querySelector('.bench-sub-btn').addEventListener('click', () => openSubModalForBenchPlayer(player.number));
         return card;
       }
 
@@ -2311,7 +2388,7 @@
 
         document.querySelectorAll('.tab-btn').forEach(btn => {
           const isActive = btn.dataset.tab === state.activeTab;
-          btn.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition ' +
+          btn.className = 'tab-btn min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition ' +
             (isActive ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-300 hover:text-white hover:bg-white/10');
         });
         document.querySelectorAll('.tab-panel').forEach(panel => {
@@ -2363,7 +2440,7 @@
           const matchExact = matchSum.ourPts === totUs && matchSum.oppPts === totOpp;
           scoreRefHtml = `
             <div class="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs">
-              <span class="text-slate-600 font-semibold">Official: ${setsSummary} · <span class="text-aqua-700 font-bold">${escapeHtml(state.officialScore.result)}</span></span>
+              <span class="text-slate-600 font-semibold">Official: ${setsSummary} · <span class="text-aqua-600 font-bold">${escapeHtml(state.officialScore.result)}</span></span>
               ${setCheckHtml}
               <span class="text-[11px] font-bold px-2 py-0.5 rounded-md tabular-nums ${matchExact ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">Match: ${matchSum.ourPts}-${matchSum.oppPts} / ${totUs}-${totOpp}</span>
             </div>
@@ -2389,10 +2466,12 @@
         document.getElementById('logServerName').textContent = courtMap[1] ? formatPlayerShort(courtMap[1]) : 'Unassigned';
         const setEvsForBadges = filterEvents(state.events, state.activeSet, 'all', 'all');
         const stInfo = computeServeStreaks(setEvsForBadges);
+        const activeStreakKey = `${state.matchDate || ''}|${state.matchName || ''}|S${state.activeSet}|R${state.activeRotation}`;
+        const liveStreak = (stInfo.lastKey === activeStreakKey) ? stInfo.currentStreak : 0;
         const sb = document.getElementById('logServeStreakBadge');
         if (sb) {
-          sb.textContent = `Streak: ${stInfo.currentStreak}`;
-          sb.classList.toggle('hidden', stInfo.currentStreak < 1);
+          sb.textContent = `Streak: ${liveStreak}`;
+          sb.classList.toggle('hidden', liveStreak < 1);
         }
         const subCount = setEvsForBadges.filter(e => e.statType === 'Substitution').length;
         const subBadge = document.getElementById('logSubsBadge');
@@ -2425,6 +2504,7 @@
         const grid = document.getElementById('playerLogGrid');
         const benchSection = document.getElementById('benchSection');
         const benchGrid = document.getElementById('benchLogGrid');
+        const toggleBenchBtn = document.getElementById('toggleFullBenchBtn');
         const emptyNotice = document.getElementById('emptyRosterNotice');
         grid.innerHTML = '';
         benchGrid.innerHTML = '';
@@ -2453,6 +2533,7 @@
         if (onCourtSet.size === 0) {
           onCourtHdr.textContent = 'On Court (No starting 6 assigned yet - tap any zone above to assign)';
           document.getElementById('benchCountHeader').textContent = `Full Roster - Ready to Log (${state.roster.length})`;
+          if (toggleBenchBtn) toggleBenchBtn.classList.add('hidden');
           benchSection.classList.remove('hidden');
           state.roster.forEach(player => {
             benchGrid.appendChild(buildPlayerCard(player, pStatsMap[player.number] || emptyPlayerStat(player.number, player.name), null, true));
@@ -2463,8 +2544,13 @@
           if (benchPlayers.length > 0) {
             benchSection.classList.remove('hidden');
             document.getElementById('benchCountHeader').textContent = `Bench / Off Court (${benchPlayers.length})`;
+            if (toggleBenchBtn) {
+              toggleBenchBtn.classList.remove('hidden');
+              toggleBenchBtn.textContent = state.showFullBenchCards ? 'Compact Bench' : 'Show Full Cards';
+            }
             benchPlayers.forEach(player => {
-              benchGrid.appendChild(buildPlayerCard(player, pStatsMap[player.number] || emptyPlayerStat(player.number, player.name), null, true));
+              const st = pStatsMap[player.number] || emptyPlayerStat(player.number, player.name);
+              benchGrid.appendChild(state.showFullBenchCards ? buildPlayerCard(player, st, null, true) : buildCompactBenchCard(player, st));
             });
           } else {
             benchSection.classList.add('hidden');
@@ -2559,6 +2645,31 @@
         }
       }
 
+      function getPlayerSortValue(p, col) {
+        const decS = p.centerS + p.lineS;
+        const decF = p.centerF + p.lineF;
+        switch (col) {
+          case 'number': {
+            const n = Number(p.number);
+            return isNaN(n) ? String(p.number) : n;
+          }
+          case 'spikes': return decS;
+          case 'killPct': return decS + decF > 0 ? decS / (decS + decF) : -1;
+          case 'attackShare': return p.attackShare;
+          case 'centerPct': return p.centerS + p.centerF > 0 ? p.centerS / (p.centerS + p.centerF) : -1;
+          case 'linePct': return p.lineS + p.lineF > 0 ? p.lineS / (p.lineS + p.lineF) : -1;
+          case 'intoBlock': return p.intoBlock;
+          case 'blockKill': return p.blockKill;
+          case 'serveOk': return p.serveOk;
+          case 'unfErr': return p.unfErr;
+          case 'badPass': return p.badPass;
+          case 'noCoverage': return p.noCoverage;
+          case 'bestServeRun': return p.bestServeRun || 0;
+          case 'netImpact': return p.netImpact;
+          default: return 0;
+        }
+      }
+
       function renderPlayerStatsTab() {
         const scopeSel = document.getElementById('playerFilterScope');
         const setSel = document.getElementById('playerFilterSet');
@@ -2567,6 +2678,33 @@
 
         const events = filterEvents(getEventsForScope(scopeSel.value), setSel.value, rotSel.value, 'all');
         const rows = computePlayerStats(events);
+
+        if (playerSort.col && playerSort.col !== 'default') {
+          const mul = playerSort.dir === 'asc' ? 1 : -1;
+          rows.sort((a, b) => {
+            const va = getPlayerSortValue(a, playerSort.col);
+            const vb = getPlayerSortValue(b, playerSort.col);
+            if (typeof va === 'string' || typeof vb === 'string') {
+              return String(va).localeCompare(String(vb)) * mul;
+            }
+            if (va !== vb) return (va - vb) * mul;
+            return String(a.number).localeCompare(String(b.number), undefined, { numeric: true });
+          });
+        }
+        document.querySelectorAll('#playerStatsHeadRow .sort-th').forEach(th => {
+          const ind = th.querySelector('.sort-ind');
+          if (!ind) return;
+          if (th.dataset.sort === playerSort.col) {
+            ind.textContent = playerSort.dir === 'asc' ? '▲' : '▼';
+            ind.classList.remove('opacity-60');
+            ind.classList.add('opacity-100');
+          } else {
+            ind.textContent = '';
+            ind.classList.add('opacity-60');
+            ind.classList.remove('opacity-100');
+          }
+        });
+
         const body = document.getElementById('playerStatsBody');
         const foot = document.getElementById('playerStatsFoot');
         body.innerHTML = '';
@@ -2738,7 +2876,7 @@
         // KPI Strip
         const kpis = [
           { label: 'Score (Us - Opp)', value: `${sum.ourPts} - ${sum.oppPts}`, sub: sum.ourPts > sum.oppPts ? 'Leading' : sum.ourPts < sum.oppPts ? 'Trailing' : 'Even', color: 'text-navy-900' },
-          { label: 'Total Spikes (S/F)', value: `${sum.centerS + sum.lineS}/${sum.centerF + sum.lineF} (${sum.killPct}%)`, sub: `Into Blk: ${sum.intoBlock} (excl. from F) · Blk K/S/I: ${sum.blockKill}/${sum.blockSoft}/${sum.blockIneff}`, color: 'text-aqua-600' },
+          { label: 'Total Spikes (S/F)', value: `${sum.centerS + sum.lineS}/${sum.centerF + sum.lineF} (${sum.killPct}%)`, sub: `Into Blk ${sum.intoBlock} · Blk K/S/I ${sum.blockKill}/${sum.blockSoft}/${sum.blockIneff}`, color: 'text-aqua-600' },
           { label: 'Center vs Line', value: `${sum.centerPct}% / ${sum.linePct}%`, sub: `C ${sum.centerS}/${sum.centerS + sum.centerF} · L ${sum.lineS}/${sum.lineS + sum.lineF}`, color: 'text-sky-700' },
           { label: 'Earned vs Given', value: `${sum.earnedPts} vs ${sum.givenPts}`, sub: `Given: E${sum.unfErr} S${sum.serveF} BP${sum.badPass} NC${sum.noCoverage}`, color: 'text-emerald-700' },
           { label: 'Breakdown Errors', value: `${sum.badPass + sum.noCoverage}`, sub: `Bad Pass ${sum.badPass} · No Cov ${sum.noCoverage}`, color: 'text-orange-700' }
@@ -2891,16 +3029,17 @@
         const plTot = pStats.lineS + pStats.lineF;
 
         const perMatchRows = matches.map(m => {
-          const pe = filterEvents(m.events || [], 'all', 'all', ddSel.value);
-          const ps = computePlayerStats(pe).find(x => String(x.number) === String(ddSel.value)) || emptyPlayerStat(ddSel.value, '');
+          const ps = computePlayerStats(m.events || []).find(x => String(x.number) === String(ddSel.value)) || emptyPlayerStat(ddSel.value, '');
           return `
             <tr class="border-t border-slate-100">
               <td class="py-1.5 px-2 font-semibold text-navy-900 whitespace-nowrap">${escapeHtml(m.date)} · ${escapeHtml(m.name)}</td>
               <td class="py-1.5 px-2 text-center">${ps.centerS}/${ps.centerS + ps.centerF}</td>
               <td class="py-1.5 px-2 text-center">${ps.lineS}/${ps.lineS + ps.lineF}</td>
               <td class="py-1.5 px-2 text-center font-bold text-aqua-700">${pct(ps.centerS + ps.lineS, ps.centerS + ps.centerF + ps.lineS + ps.lineF)}</td>
-              <td class="py-1.5 px-2 text-center">${ps.blockOk}/${ps.blockFail}</td>
+              <td class="py-1.5 px-2 text-center text-purple-700">${ps.intoBlock}</td>
+              <td class="py-1.5 px-2 text-center">${ps.blockKill}/${ps.blockSoft}/${ps.blockIneff}</td>
               <td class="py-1.5 px-2 text-center">${ps.serveOk}/${ps.serveFail}</td>
+              <td class="py-1.5 px-2 text-center font-semibold text-teal-700">${ps.bestServeRun || 0}</td>
               <td class="py-1.5 px-2 text-center font-extrabold ${ps.netImpact > 0 ? 'text-emerald-700' : ps.netImpact < 0 ? 'text-rose-600' : 'text-slate-500'}">${ps.netImpact > 0 ? '+' + ps.netImpact : ps.netImpact}</td>
             </tr>
           `;
@@ -2957,15 +3096,17 @@
           </div>
           ${shareBarsHtml}
           <div class="overflow-x-auto border border-slate-100 rounded-xl">
-            <table class="w-full text-xs border-collapse min-w-[520px] tabular-nums">
+            <table class="w-full text-xs border-collapse min-w-[600px] tabular-nums">
               <thead class="bg-slate-100 text-slate-600 font-bold">
                 <tr>
                   <th class="py-1.5 px-2 text-left">Match</th>
                   <th class="py-1.5 px-2 text-center">Ctr</th>
                   <th class="py-1.5 px-2 text-center">Line</th>
                   <th class="py-1.5 px-2 text-center">Kill %</th>
-                  <th class="py-1.5 px-2 text-center">Blk S/F</th>
+                  <th class="py-1.5 px-2 text-center">Into Blk</th>
+                  <th class="py-1.5 px-2 text-center">Blk K/S/I</th>
                   <th class="py-1.5 px-2 text-center">Ace / Bad</th>
+                  <th class="py-1.5 px-2 text-center">Best Run</th>
                   <th class="py-1.5 px-2 text-center">Net</th>
                 </tr>
               </thead>
@@ -3002,11 +3143,17 @@
           const tr = document.createElement('tr');
           if (ev.id === lastFlashEventId) tr.classList.add('row-flash');
           const badgeCls =
-            (ev.outcome === 'Point' || ev.outcome === 'Our Point' || ev.outcome === 'Success')
-              ? 'bg-emerald-100 text-emerald-800'
-              : (ev.outcome === 'Error' || ev.outcome === 'Opp Point' || ev.outcome === 'Fail' || ev.outcome === 'Point Lost')
-                ? 'bg-rose-100 text-rose-800'
-                : 'bg-slate-100 text-slate-700';
+            (ev.statType === 'Substitution')
+              ? 'bg-indigo-100 text-indigo-800'
+              : (ev.outcome === 'Point' || ev.outcome === 'Our Point' || ev.outcome === 'Success' || ev.outcome === 'Ace' || ev.outcome === 'Kill')
+                ? 'bg-emerald-100 text-emerald-800'
+                : (ev.outcome === 'Blocked')
+                  ? 'bg-purple-100 text-purple-800'
+                  : (ev.outcome === 'Soft')
+                    ? 'bg-amber-100 text-amber-800'
+                    : (ev.outcome === 'Error' || ev.outcome === 'Opp Point' || ev.outcome === 'Fail' || ev.outcome === 'Point Lost')
+                      ? 'bg-rose-100 text-rose-800'
+                      : 'bg-slate-100 text-slate-700';
 
           tr.innerHTML = `
             <td class="py-2 px-3 text-slate-500 tabular-nums whitespace-nowrap">${formatTime(ev.timestamp)}</td>
@@ -3016,7 +3163,7 @@
             <td class="py-2 px-2 text-slate-700">${escapeHtml(ev.statType)}</td>
             <td class="py-2 px-2 text-center font-semibold text-slate-600">${escapeHtml(ev.zone || '—')}</td>
             <td class="py-2 px-2"><span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}">${escapeHtml(ev.outcome)}</span></td>
-            <td class="py-2 px-2 text-center"><button type="button" class="del-ev-btn text-slate-400 hover:text-rose-600 font-bold px-1.5 py-0.5 rounded" title="Delete event">×</button></td>
+            <td class="py-1.5 px-2 text-center"><button type="button" class="del-ev-btn tap-btn w-8 h-8 inline-flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 font-bold text-base rounded-lg" title="Delete event">×</button></td>
           `;
           tr.querySelector('.del-ev-btn').addEventListener('click', () => deleteEventById(ev.id));
           body.appendChild(tr);
@@ -3028,7 +3175,6 @@
         document.getElementById('inputMatchDate').value = state.matchDate || getTodayISO();
         document.getElementById('inputMatchTier').value = state.matchTier || 'Friendly';
         document.getElementById('inputActiveSet').value = String(state.activeSet);
-        document.getElementById('toggleServeAsUnf').checked = !!state.settings.countFailedServeAsUnfErr;
 
         // Archive list
         const archBadge = document.getElementById('archiveCountBadge');
@@ -3193,7 +3339,27 @@
       document.getElementById('toggleMiniCourtBtn').addEventListener('click', () => {
         state.showMiniCourt = !state.showMiniCourt; saveState(); renderLogTab();
       });
+      document.getElementById('toggleFullBenchBtn').addEventListener('click', () => {
+        state.showFullBenchCards = !state.showFullBenchCards; saveState(); renderLogTab();
+      });
       document.getElementById('undoBtn').addEventListener('click', undoLast);
+      document.getElementById('toastUndoBtn').addEventListener('click', () => {
+        undoLast();
+      });
+
+      document.querySelectorAll('#playerStatsHeadRow .sort-th').forEach(th => {
+        th.addEventListener('click', () => {
+          const col = th.dataset.sort;
+          if (!col) return;
+          if (playerSort.col === col) {
+            playerSort.dir = playerSort.dir === 'desc' ? 'asc' : 'desc';
+          } else {
+            playerSort.col = col;
+            playerSort.dir = col === 'number' ? 'asc' : 'desc';
+          }
+          renderPlayerStatsTab();
+        });
+      });
 
       document.getElementById('btnOppError').addEventListener('click', () => logEvent('Team', 'Opponent Error', '', 'Our Point', 'Opponent Error (Us)'));
       document.getElementById('btnPointConceded').addEventListener('click', () => logEvent('Team', 'Point Conceded', '', 'Opp Point', 'Point Conceded (Opp)'));
@@ -3225,54 +3391,57 @@
       });
       document.getElementById('printReportBtn').addEventListener('click', () => window.print());
 
-      // Match Metadata & Archive
-      document.getElementById('inputMatchName').addEventListener('input', e => { state.matchName = e.target.value; saveState(); renderHeader(); });
-      document.getElementById('inputMatchDate').addEventListener('change', e => { state.matchDate = e.target.value || getTodayISO(); saveState(); });
-      document.getElementById('inputMatchTier').addEventListener('change', e => { state.matchTier = e.target.value; saveState(); renderHeader(); });
-      document.getElementById('inputActiveSet').addEventListener('change', e => { state.activeSet = Math.min(MAX_SETS, Math.max(1, Number(e.target.value) || 1)); saveState(); renderHeader(); });
-      document.getElementById('toggleServeAsUnf').addEventListener('change', e => {
-        state.settings.countFailedServeAsUnfErr = e.target.checked; saveState(); renderHeader();
-        showToast('Bad Serves always count as +1 Opponent Point');
+      // Match Metadata & Archive (keep existing match events in sync with metadata edits)
+      document.getElementById('inputMatchName').addEventListener('input', e => {
+        state.matchName = e.target.value;
+        const cleanName = state.matchName || 'Match';
+        state.events.forEach(ev => { ev.match = cleanName; });
+        saveState();
+        renderHeader();
+      });
+      document.getElementById('inputMatchDate').addEventListener('change', e => {
+        state.matchDate = e.target.value || getTodayISO();
+        state.events.forEach(ev => { ev.date = state.matchDate; });
+        saveState();
+        renderAll();
+      });
+      document.getElementById('inputMatchTier').addEventListener('change', e => {
+        state.matchTier = e.target.value;
+        state.events.forEach(ev => { ev.tier = state.matchTier; });
+        saveState();
+        renderHeader();
+      });
+      document.getElementById('inputActiveSet').addEventListener('change', e => {
+        state.activeSet = Math.min(MAX_SETS, Math.max(1, Number(e.target.value) || 1));
+        saveState();
+        renderHeader();
       });
 
       document.getElementById('saveMatchArchiveBtn').addEventListener('click', () => {
         if (state.events.length === 0) {
           showToast('Log at least 1 event before saving to Season', 'error'); return;
         }
-        const entry = {
-          id: state.matchId,
-          name: state.matchName || 'Match vs. Opponent',
-          date: state.matchDate || getTodayISO(),
-          tier: state.matchTier || 'Friendly',
-          events: JSON.parse(JSON.stringify(state.events)),
-          savedAt: new Date().toISOString()
-        };
-        const idx = state.seasonArchive.findIndex(m => m.id === state.matchId);
-        if (idx >= 0) state.seasonArchive[idx] = entry;
-        else state.seasonArchive.push(entry);
+        syncCurrentToArchive();
         saveState();
         renderAll();
-        showToast(`Saved "${entry.name}" to Season Archive`, 'success');
+        showToast(`Saved "${state.matchName || 'Match'}" to Season Archive`, 'success');
       });
 
       document.getElementById('newMatchBtn').addEventListener('click', () => {
-        const startNew = () => {
-          state.matchId = makeId();
-          state.matchName = 'Match vs. Opponent';
-          state.matchDate = getTodayISO();
-          state.matchTime = '';
-          state.officialScore = null;
-          state.activeSet = 1;
-          state.activeRotation = 1;
-          state.events = [];
-          state.reviewScope = 'current';
-          saveState();
-          renderAll();
-          showToast('Started a fresh match');
-        };
-        if (state.events.length > 0 && !state.seasonArchive.some(m => m.id === state.matchId)) {
-          openConfirm('Start New Match?', 'Your current match has unsaved events. Start a new match without saving to Season Archive?', startNew);
-        } else startNew();
+        const hadEvents = state.events.length > 0;
+        if (hadEvents) syncCurrentToArchive();
+        state.matchId = makeId();
+        state.matchName = 'Match vs. Opponent';
+        state.matchDate = getTodayISO();
+        state.matchTime = '';
+        state.officialScore = null;
+        state.activeSet = 1;
+        state.activeRotation = 1;
+        state.events = [];
+        state.reviewScope = 'current';
+        saveState();
+        renderAll();
+        showToast(hadEvents ? 'Started fresh match (previous saved to Archive)' : 'Started a fresh match');
       });
 
       // Roster add & bulk paste
@@ -3417,6 +3586,25 @@
         showToast('Offline mode active - add players & matches in Setup');
       });
 
+      document.getElementById('copyShareLinkBtn').addEventListener('click', () => {
+        const url = getSyncUrl();
+        if (!url) {
+          showToast('Paste your Apps Script /exec URL first', 'error');
+          document.getElementById('inputSheetSyncUrl').focus();
+          return;
+        }
+        const base = window.location.origin && window.location.origin !== 'null'
+          ? (window.location.origin + window.location.pathname)
+          : 'https://wrdana.github.io/catchballstats/';
+        const shareUrl = `${base}?sheet=${encodeURIComponent(url)}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareUrl).then(() => {
+            showToast('Copied Shareable Team Link!', 'success');
+          }).catch(() => fallbackCopy(shareUrl, 'Shareable Team Link'));
+        } else {
+          fallbackCopy(shareUrl, 'Shareable Team Link');
+        }
+      });
       document.getElementById('copyAppsScriptBtn').addEventListener('click', () => {
         copyText(APPS_SCRIPT_CODE, 'Apps Script (Code.gs)');
       });
@@ -3438,6 +3626,12 @@
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoLast(); }
       });
+
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.location && /^https?:$/i.test(window.location.protocol)) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
 
       try {
         const params = (typeof window !== 'undefined' && window.location && window.location.search)
