@@ -1,10 +1,11 @@
-const CACHE_NAME = 'catchball-stats-v1';
+const CACHE_NAME = 'catchball-stats-v2';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './bostonet-logo.png'
 ];
 
 self.addEventListener('install', event => {

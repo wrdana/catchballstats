@@ -72,7 +72,7 @@ https://wrdana.github.io/catchballstats/?sheet=<URL_ENCODED_EXEC_URL>
 
 - `index.html` — Single-page Catchball stats tracker UI and application logic
 - `styles.css` — Precompiled, minified Tailwind CSS + courtside styles (offline-ready)
-- `manifest.json`, `sw.js`, `icon.svg` — PWA manifest, offline Service Worker, and SVG icon/favicon
+- `manifest.json`, `sw.js`, `icon.svg`, `bostonet-logo.png` — PWA manifest, offline Service Worker, SVG icon/favicon, and transparent BostoNet logo
 - `Code.gs` — Standalone copy of the generic Google Apps Script backend
 - `AGENTS.md` — Project scoring rules and privacy invariants
 

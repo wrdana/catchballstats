@@ -24,18 +24,15 @@
       <!-- Top Row: Brand, Match Title, Scoreboard, Undo -->
       <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         <div class="flex items-center gap-2 min-w-0 order-1">
-          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-aqua-500 flex items-center justify-center shrink-0 shadow-sm">
-            <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 010 18M12 3a13 13 0 000 18" stroke-width="1.5" />
-            </svg>
+          <div class="bg-white/95 rounded-lg px-1.5 py-0.5 flex items-center justify-center shrink-0 shadow-sm">
+            <img src="./bostonet-logo.png" alt="BostoNet" class="h-6 sm:h-7 w-auto object-contain block" />
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
               <span class="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-aqua-200 leading-none">Catchball Stats</span>
               <span id="headerTierBadge" class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-white/15 text-aqua-100 leading-none">Friendly</span>
             </div>
-            <button id="headerMatchBtn" type="button" class="text-xs sm:text-base font-bold truncate max-w-[185px] sm:max-w-[260px] text-left hover:text-aqua-200 transition leading-tight" title="Edit match details">
+            <button id="headerMatchBtn" type="button" class="text-xs sm:text-base font-bold truncate max-w-[160px] sm:max-w-[240px] text-left hover:text-aqua-200 transition leading-tight" title="Edit match details">
               Match vs. Opponent
             </button>
           </div>
@@ -390,10 +387,15 @@
 
       <!-- Huddle Mode Banner -->
       <div id="huddleHeader" class="hidden flex-wrap items-center justify-between gap-3 bg-navy-900 text-white rounded-2xl p-4 shadow-md">
-        <div>
-          <div class="text-[11px] font-bold uppercase tracking-widest text-aqua-200">Team Review Dashboard</div>
-          <h1 id="huddleTitle" class="text-2xl font-extrabold mt-0.5">Match Review</h1>
-          <div id="huddleSubtitle" class="text-sm text-slate-300 mt-0.5"></div>
+        <div class="flex items-center gap-3">
+          <div class="bg-white/95 rounded-xl px-2 py-1 shrink-0 shadow-sm">
+            <img src="./bostonet-logo.png" alt="BostoNet" class="h-8 sm:h-9 w-auto object-contain block" />
+          </div>
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-widest text-aqua-200">Team Review Dashboard</div>
+            <h1 id="huddleTitle" class="text-2xl font-extrabold mt-0.5">Match Review</h1>
+            <div id="huddleSubtitle" class="text-sm text-slate-300 mt-0.5"></div>
+          </div>
         </div>
         <button type="button" id="exitHuddleBtn" class="no-print tap-btn px-4 py-2 rounded-xl bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold">
           Exit Huddle View
@@ -801,6 +803,7 @@
           <h2 class="text-xl font-extrabold text-navy-900 leading-tight">Connect Your Google Sheet</h2>
           <p class="text-xs text-slate-600 mt-1">Paste your team's Apps Script Web App URL (<code class="bg-slate-100 px-1 rounded">/exec</code>) to load your <strong>Roster</strong>, <strong>Matches</strong>, and saved stats automatically.</p>
         </div>
+        <img src="./bostonet-logo.png" alt="BostoNet" class="h-9 sm:h-11 w-auto object-contain shrink-0 mt-0.5" />
       </div>
 
       <div class="space-y-2">
