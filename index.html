@@ -32,7 +32,7 @@
               <span class="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-aqua-200 leading-none">Catchball Stats</span>
               <span id="headerTierBadge" class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-white/15 text-aqua-100 leading-none">Friendly</span>
             </div>
-            <button id="headerMatchBtn" type="button" class="text-xs sm:text-base font-bold truncate max-w-[160px] sm:max-w-[240px] text-left hover:text-aqua-200 transition leading-tight" title="Edit match details">
+            <button id="headerMatchBtn" type="button" class="text-xs sm:text-base font-bold truncate max-w-[125px] sm:max-w-[220px] text-left hover:text-aqua-200 transition leading-tight" title="Edit match details">
               Match vs. Opponent
             </button>
           </div>
@@ -55,14 +55,22 @@
           <div class="flex items-center gap-1" id="headerSetSwitcher"></div>
         </div>
 
-        <!-- Undo Button -->
-        <button id="undoBtn" type="button" disabled class="order-2 sm:order-3 tap-btn min-h-[34px] sm:min-h-[36px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition border border-white/10">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
-          </svg>
-          <span class="hidden sm:inline">Undo Last</span>
-          <span class="sm:hidden">Undo</span>
-        </button>
+        <!-- Share & Undo Controls -->
+        <div class="order-2 sm:order-3 flex items-center gap-1.5 shrink-0">
+          <button id="headerShareBtn" type="button" class="tap-btn min-h-[34px] sm:min-h-[36px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-aqua-500/20 hover:bg-aqua-500/30 text-aqua-100 transition border border-aqua-400/30" title="Share pre-connected link with your Google Sheet">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
+            </svg>
+            <span class="hidden sm:inline">Share</span>
+          </button>
+          <button id="undoBtn" type="button" disabled class="tap-btn min-h-[34px] sm:min-h-[36px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition border border-white/10">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+            </svg>
+            <span class="hidden sm:inline">Undo Last</span>
+            <span class="sm:hidden">Undo</span>
+          </button>
+        </div>
       </div>
 
       <!-- Active Rotation Quick-Tap Bar (Rotate pinned on right so it never scrolls offscreen) -->
@@ -573,8 +581,11 @@
             <span class="text-[11px] text-slate-500">(debounced ~2s; stays local if offline)</span>
           </label>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="copyShareLinkBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-aqua-50 hover:bg-aqua-100 text-aqua-600 border border-aqua-200 text-xs font-bold whitespace-nowrap">
-              Copy Team Link
+            <button type="button" id="copyShareLinkBtn" class="tap-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-aqua-50 hover:bg-aqua-100 text-aqua-600 border border-aqua-200 text-xs font-bold whitespace-nowrap" title="Share a link with your connected Google Sheet embedded">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
+              </svg>
+              <span>Share Team Link</span>
             </button>
             <button type="button" id="saveRosterToSheetBtn" class="tap-btn px-3 py-1.5 rounded-lg bg-ice-100 hover:bg-ice-200 text-navy-900 border border-ice-200 text-xs font-bold whitespace-nowrap">
               Save Roster to Sheet
@@ -746,7 +757,7 @@
       <div class="bg-white rounded-2xl shadow-sm border border-rose-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-rose-700">Reset Current Match</h3>
-          <p class="text-[11px] text-slate-500">Clears events from the active match (saved Season Archive matches stay untouched).</p>
+          <p class="text-[11px] text-slate-500">Clears logged stats for the active match locally and in your connected Google Sheet (other games stay untouched; use <strong>Clear Stats</strong> in Season Match Archive for any specific game).</p>
         </div>
         <div class="flex items-center gap-2">
           <button type="button" id="resetSetBtn" class="tap-btn px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200">Clear Current Set</button>
@@ -1372,26 +1383,26 @@
         }
       }
 
-      async function syncActiveMatchToSheet(silent) {
+      async function syncMatchPayloadToSheet(matchDate, matchName, events, silent, customSuccessMsg) {
         const url = getSyncUrl();
         const tb = document.getElementById('sheetSyncTroubleshoot');
         if (!url) {
           if (!silent) showToast('Add your Apps Script URL in Setup & Export first', 'error');
-          return;
+          return false;
         }
         if (syncInFlight) {
           syncPendingAfterFlight = true;
-          return;
+          return false;
         }
         syncInFlight = true;
         syncPendingAfterFlight = false;
         syncRuntimeState = 'syncing';
         renderSyncStatus();
-        const exported = buildMatchLogExport(state.events);
+        const exported = buildMatchLogExport(events || []);
         const bodyStr = JSON.stringify({
           action: 'replace_match',
-          date: state.matchDate || getTodayISO(),
-          match: state.matchName || 'Match vs. Opponent',
+          date: matchDate || getTodayISO(),
+          match: matchName || 'Match vs. Opponent',
           rows: exported.rows
         });
         try {
@@ -1409,11 +1420,14 @@
             state.sheetSync.lastSyncAt = new Date().toISOString();
             const added = data && typeof data.added === 'number' ? data.added : exported.rows.length;
             const deleted = data && typeof data.deleted === 'number' ? data.deleted : 0;
-            state.sheetSync.lastStatus = `Synced ${added} row${added === 1 ? '' : 's'} at ${formatTime(state.sheetSync.lastSyncAt)}${deleted ? ` (replaced ${deleted})` : ''}.`;
+            state.sheetSync.lastStatus = added === 0 && deleted > 0
+              ? `Cleared ${deleted} row${deleted === 1 ? '' : 's'} for "${matchName}" at ${formatTime(state.sheetSync.lastSyncAt)}.`
+              : `Synced ${added} row${added === 1 ? '' : 's'} at ${formatTime(state.sheetSync.lastSyncAt)}${deleted ? ` (replaced ${deleted})` : ''}.`;
             if (tb) tb.classList.add('hidden');
             saveState();
             renderSyncStatus();
-            if (!silent) showToast(`Synced ${added} rows to Google Sheet!`, 'success');
+            if (!silent) showToast(customSuccessMsg || `Synced ${added} rows to Google Sheet!`, 'success');
+            return true;
           } else {
             throw new Error((data && data.error) || `HTTP ${res.status}`);
           }
@@ -1429,10 +1443,11 @@
             });
             syncRuntimeState = 'ok';
             state.sheetSync.lastSyncAt = new Date().toISOString();
-            state.sheetSync.lastStatus = `Sent to Google Sheet at ${formatTime(state.sheetSync.lastSyncAt)} (check Match Log tab to confirm).`;
+            state.sheetSync.lastStatus = `Sent update to Google Sheet at ${formatTime(state.sheetSync.lastSyncAt)} (check Match Log tab to confirm).`;
             saveState();
             renderSyncStatus();
-            if (!silent) showToast('Sent to Google Sheet (check Match Log tab to confirm)', 'success');
+            if (!silent) showToast(customSuccessMsg || 'Sent to Google Sheet (check Match Log tab to confirm)', 'success');
+            return true;
           } catch (err2) {
             syncRuntimeState = 'error';
             state.sheetSync.lastStatus = 'Sync failed (local stats safe): ' + (err2 && err2.message ? err2.message : 'Network error');
@@ -1440,6 +1455,7 @@
             saveState();
             renderSyncStatus();
             if (!silent) showToast('Sync failed - local stats are safe', 'error');
+            return false;
           }
         } finally {
           syncInFlight = false;
@@ -1448,6 +1464,48 @@
             setTimeout(() => syncActiveMatchToSheet(true), 250);
           }
         }
+      }
+
+      async function syncActiveMatchToSheet(silent) {
+        return syncMatchPayloadToSheet(
+          state.matchDate || getTodayISO(),
+          state.matchName || 'Match vs. Opponent',
+          state.events,
+          silent
+        );
+      }
+
+      function clearMatchStats(matchId) {
+        const isActive = !matchId || matchId === state.matchId;
+        const target = isActive
+          ? { id: state.matchId, name: state.matchName || 'Match vs. Opponent', date: state.matchDate || getTodayISO(), events: state.events }
+          : state.seasonArchive.find(m => m.id === matchId);
+        if (!target) return;
+        const evCount = (target.events || []).length;
+        const hasSheet = Boolean(getSyncUrl());
+        const detail = hasSheet
+          ? `Clear all ${evCount} logged stat${evCount === 1 ? '' : 's'} for "${target.name}" (${target.date}) locally and remove its rows from your connected Google Sheet? Other games, official scores, and lineups stay untouched.`
+          : `Clear all ${evCount} logged stat${evCount === 1 ? '' : 's'} for "${target.name}" (${target.date})? The match, official score, and lineups stay untouched.`;
+
+        openConfirm(`Clear Stats for "${target.name}"?`, detail, () => {
+          if (isActive) {
+            state.events = [];
+            state.activeSet = 1;
+            state.activeRotation = 1;
+          }
+          const archIdx = state.seasonArchive.findIndex(m => m.id === target.id);
+          if (archIdx >= 0) {
+            state.seasonArchive[archIdx].events = [];
+            state.seasonArchive[archIdx].savedAt = new Date().toISOString();
+          }
+          saveState();
+          renderAll();
+          if (hasSheet) {
+            syncMatchPayloadToSheet(target.date, target.name, [], false, `Cleared stats for "${target.name}" (local & Sheet)`);
+          } else {
+            showToast(`Cleared all stats for "${target.name}"`, 'success');
+          }
+        });
       }
 
       function showToast(msg, tone, opts) {
@@ -3188,17 +3246,19 @@
           archList.innerHTML = '<div class="text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-4 text-center">No matches saved to the Season Archive yet. Click <strong>Save Match to Season</strong> above after a match.</div>';
         } else {
           state.seasonArchive.slice().reverse().forEach(m => {
+            const evCount = (m.events || []).length;
             const sum = summarizeEvents(m.events || []);
             const row = document.createElement('div');
             row.className = 'flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5';
             row.innerHTML = `
               <div>
                 <div class="text-xs sm:text-sm font-bold text-navy-900">${escapeHtml(m.name)} <span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-ice-100 text-navy-900">${escapeHtml(m.tier || 'Friendly')}</span></div>
-                <div class="text-[11px] text-slate-500 tabular-nums">${escapeHtml(m.date)}${m.time ? ' · ' + escapeHtml(m.time) : ''} · Logged ${sum.ourPts}-${sum.oppPts}${m.officialScore ? ' · Official: ' + escapeHtml(m.officialScore.result) : ''} · Kill ${sum.killPct}%</div>
+                <div class="text-[11px] text-slate-500 tabular-nums">${escapeHtml(m.date)}${m.time ? ' · ' + escapeHtml(m.time) : ''} · Logged ${sum.ourPts}-${sum.oppPts} (${evCount} ev)${m.officialScore ? ' · Official: ' + escapeHtml(m.officialScore.result) : ''} · Kill ${sum.killPct}%</div>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <button type="button" class="arch-load-btn tap-btn px-2.5 py-1 rounded-lg ${m.id === state.matchId ? 'bg-navy-900 text-white' : 'bg-ice-100 hover:bg-ice-200 text-navy-900 border border-ice-200'} text-xs font-bold">${m.id === state.matchId ? 'Active' : 'Load & Log'}</button>
                 <button type="button" class="arch-review-btn tap-btn px-2.5 py-1 rounded-lg bg-aqua-50 hover:bg-aqua-100 text-aqua-700 text-xs font-bold border border-aqua-200">Review</button>
+                <button type="button" class="arch-clear-btn tap-btn px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed" ${evCount === 0 ? 'disabled' : ''}>Clear Stats</button>
                 <button type="button" class="arch-del-btn tap-btn px-2 py-1 rounded-lg text-rose-500 hover:bg-rose-100 text-xs font-bold">Delete</button>
               </div>
             `;
@@ -3213,6 +3273,9 @@
               state.activeTab = 'trends';
               saveState();
               renderAll();
+            });
+            row.querySelector('.arch-clear-btn').addEventListener('click', () => {
+              clearMatchStats(m.id);
             });
             row.querySelector('.arch-del-btn').addEventListener('click', () => {
               openConfirm('Delete Archived Match?', `Remove "${m.name}" (${m.date}) from your Season Archive?`, () => {
@@ -3490,16 +3553,23 @@
 
       // Reset controls
       document.getElementById('resetSetBtn').addEventListener('click', () => {
-        openConfirm(`Clear Set ${state.activeSet}?`, `Delete all logged events for Set ${state.activeSet}?`, () => {
+        const hasSheet = Boolean(getSyncUrl());
+        const msg = hasSheet
+          ? `Delete all logged events for Set ${state.activeSet} locally and update your connected Google Sheet?`
+          : `Delete all logged events for Set ${state.activeSet}?`;
+        openConfirm(`Clear Set ${state.activeSet}?`, msg, () => {
           state.events = state.events.filter(e => Number(e.set) !== Number(state.activeSet));
-          saveState(); renderAll(); showToast(`Cleared Set ${state.activeSet}`);
+          saveState();
+          renderAll();
+          if (hasSheet) {
+            syncActiveMatchToSheet(false);
+          } else {
+            showToast(`Cleared Set ${state.activeSet}`);
+          }
         });
       });
       document.getElementById('resetAllBtn').addEventListener('click', () => {
-        openConfirm('Clear Active Match?', 'Clear all events in the current match? Saved Season Archive matches stay untouched.', () => {
-          state.events = []; state.activeSet = 1; state.activeRotation = 1;
-          saveState(); renderAll(); showToast('Active match cleared');
-        });
+        clearMatchStats(state.matchId);
       });
 
       // Modals
@@ -3589,25 +3659,43 @@
         showToast('Offline mode active - add players & matches in Setup');
       });
 
-      document.getElementById('copyShareLinkBtn').addEventListener('click', () => {
+      async function shareTeamLink() {
         const url = getSyncUrl();
         if (!url) {
-          showToast('Paste your Apps Script /exec URL first', 'error');
-          document.getElementById('inputSheetSyncUrl').focus();
+          state.activeTab = 'setup';
+          saveState();
+          renderAll();
+          const inp = document.getElementById('inputSheetSyncUrl');
+          if (inp) inp.focus();
+          showToast('Connect your Google Sheet first to share a pre-linked URL', 'error');
           return;
         }
-        const base = window.location.origin && window.location.origin !== 'null'
+        const base = (window.location && window.location.origin && window.location.origin !== 'null')
           ? (window.location.origin + window.location.pathname)
           : 'https://wrdana.github.io/catchballstats/';
         const shareUrl = `${base}?sheet=${encodeURIComponent(url)}`;
+        const title = (state.teamName ? `${state.teamName} — ` : '') + 'Catchball Match Stats Tracker';
+        const text = 'Open Catchball Match Stats Tracker (pre-connected to our Google Sheet):';
+
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          try {
+            await navigator.share({ title, text, url: shareUrl });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(shareUrl).then(() => {
-            showToast('Copied Shareable Team Link!', 'success');
+            showToast('Copied share link (embeds your Google Sheet)!', 'success');
           }).catch(() => fallbackCopy(shareUrl, 'Shareable Team Link'));
         } else {
           fallbackCopy(shareUrl, 'Shareable Team Link');
         }
-      });
+      }
+
+      document.getElementById('headerShareBtn').addEventListener('click', shareTeamLink);
+      document.getElementById('copyShareLinkBtn').addEventListener('click', shareTeamLink);
       document.getElementById('copyAppsScriptBtn').addEventListener('click', () => {
         copyText(APPS_SCRIPT_CODE, 'Apps Script (Code.gs)');
       });

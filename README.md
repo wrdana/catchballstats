@@ -7,10 +7,11 @@ A generic, mobile-friendly, offline-capable courtside web app for tracking Catch
 
 ## Features
 
-- **Generic & Multi-Team Ready:** Opens with a clean **Connect Your Google Sheet** popup (linking directly to the template fork link, plus **Start Offline / Local Mode**). Store your team's roster, match schedule, and stats in your own Google Sheet and share a pre-connected link using **Copy Team Link** (`?sheet=<encoded_exec_url>`) without committing private URLs to GitHub.
-- **Two-Way Google Sheets Sync:**
+- **Generic & Multi-Team Ready:** Opens with a clean **Connect Your Google Sheet** popup (linking directly to the template fork link, plus **Start Offline / Local Mode**). Store your team's roster, match schedule, and stats in your own Google Sheet and share a pre-connected link from the top **Share** button or **Share Team Link** in Setup (`?sheet=<encoded_exec_url>`, using native OS share with automatic clipboard fallback) without committing private URLs to GitHub.
+- **Two-Way Google Sheets Sync & Per-Game Clear:**
   - **Load (`doGet`):** Pulls `Roster`, `Matches`, and saved `Match Log` events right from your sheet when opened or when tapping **Refresh**, while preserving any unsynced local matches.
   - **Save (`doPost`):** Writes match events (`replace_match` by `Date` + `Match / Opponent` to prevent duplicates), plus **Save Roster to Sheet** and queued debounced **Auto-Sync** (~2 seconds after each tap).
+  - **Clear Stats per Game:** Clear all logged stats for any specific game via **Clear Stats** in **Season Match Archive** (or **Clear Active Match** / **Clear Current Set** in Setup) — removes that game's stats both locally and from your connected Google Sheet while leaving other games, official scores, and lineups untouched.
 - **Color-Coded 3-Row Courtside Logger:**
   - **Row 1 — Points Won (`+1`, green):** `Ctr +1` (Center Attack Point), `Line +1` (Line Attack Point), `Kill Blk +1` (Kill Block), `Ace +1` (Serve Ace)
   - **Row 2 — Tracked Stats (no score impact):** `Ctr ✗` (Center Fail), `Line ✗` (Line Fail), `Into Blk` (spiked into opponent's blocker), `Soft Blk` (controlled touch), `Ineff. Blk` (ineffective block)
@@ -39,7 +40,7 @@ A generic, mobile-friendly, offline-capable courtside web app for tracking Catch
 
 ### Shareable Team Link
 
-Use **Copy Team Link** in **Setup & Export** (or bookmark the URL below) so coaches land straight in your sheet without pasting anything:
+Tap **Share** in the top header (or **Share Team Link** in **Setup & Export**) to share or copy a pre-connected link so coaches land straight in your sheet without pasting anything:
 
 ```text
 https://wrdana.github.io/catchballstats/?sheet=<URL_ENCODED_EXEC_URL>
