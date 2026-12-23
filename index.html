@@ -192,11 +192,29 @@
         <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div class="flex items-center gap-2">
             <h2 id="benchCountHeader" class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Bench / Off Court</h2>
-            <span class="text-[11px] text-slate-400 hidden sm:inline">Tap Sub In to swap onto the court</span>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">Tap Sub In / Libero In to swap onto the court</span>
           </div>
-          <button type="button" id="toggleFullBenchBtn" class="hidden tap-btn min-h-[32px] text-[11px] font-bold text-slate-600 hover:text-navy-900 bg-white border border-slate-200 hover:bg-slate-50 px-2.5 py-1 rounded-lg">
-            Show Full Cards
-          </button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="toggleAttendanceBtn" class="tap-btn min-h-[32px] text-[11px] font-bold text-navy-900 bg-ice-50 hover:bg-ice-100 border border-ice-200 px-2.5 py-1 rounded-lg">
+              Game-Day Bench
+            </button>
+            <button type="button" id="toggleFullBenchBtn" class="hidden tap-btn min-h-[32px] text-[11px] font-bold text-slate-600 hover:text-navy-900 bg-white border border-slate-200 hover:bg-slate-50 px-2.5 py-1 rounded-lg">
+              Show Full Cards
+            </button>
+          </div>
+        </div>
+        <div id="benchAttendanceDrawer" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-extrabold text-navy-900">Who is Here for Today's Game?</div>
+              <div class="text-[11px] text-slate-500">Tap players to mark <strong>Bench (Here)</strong> or <strong>Out</strong>, or tap <strong>L</strong> for back-row Libero.</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="logMarkAllHereBtn" class="tap-btn px-2.5 py-1 rounded-lg bg-aqua-50 hover:bg-aqua-100 text-aqua-700 border border-aqua-200 text-[11px] font-bold">All Here</button>
+              <button type="button" id="logMarkOffCourtOutBtn" class="tap-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold">Mark Bench Out</button>
+            </div>
+          </div>
+          <div id="benchAttendanceList" class="flex flex-wrap gap-1.5"></div>
         </div>
         <div id="benchLogGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
       </div>
@@ -237,7 +255,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-extrabold text-navy-900">Starting Lineup &amp; Live Rotation Court</h2>
-            <p class="text-xs text-slate-500">Pick your 6 starting players below. Selecting a player already in another zone automatically swaps them.</p>
+            <p class="text-xs text-slate-500">Pick your 6 starting players below. Liberos (<span class="font-bold text-violet-700">L</span>) play Back Row only and auto-swap out at Front Row.</p>
           </div>
           <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-full">
             <span class="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -252,17 +270,24 @@
           <div class="h-3 rounded-full court-net shadow-sm mb-2"></div>
           <div id="fullCourtGrid" class="court-surface rounded-2xl border-4 border-navy-900/80 p-3 sm:p-4 grid grid-cols-3 gap-2.5 sm:gap-3.5 shadow-inner"></div>
           <div class="flex items-center justify-center gap-2 mt-2">
-            <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-slate-500">Back Row: 5 (Left) · 6 (Center) · 1 (Server)</span>
+            <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-slate-500">Back Row (Libero Eligible): 5 (Left) · 6 (Center) · 1 (Server)</span>
           </div>
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3">
-        <div class="flex items-center justify-between mb-2">
-          <h3 id="courtBenchTitle" class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Available Bench / Libero Players</h3>
-          <button type="button" data-goto="setup" class="text-[11px] font-bold text-aqua-600 hover:underline">Manage Roster</button>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="courtBenchTitle" class="text-xs font-extrabold uppercase tracking-wider text-navy-900">Game-Day Bench &amp; Libero</h3>
+            <p class="text-[11px] text-slate-500">Mark who showed up on the bench for today's game (<strong>Here</strong> vs <strong>Out</strong>) and tap <strong>L</strong> to mark a back-row Libero.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="courtMarkAllHereBtn" class="tap-btn px-2.5 py-1 rounded-lg bg-aqua-50 hover:bg-aqua-100 text-aqua-700 border border-aqua-200 text-[11px] font-bold">All Here</button>
+            <button type="button" id="courtMarkOffCourtOutBtn" class="tap-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold">Mark Bench Out</button>
+            <button type="button" data-goto="setup" class="text-[11px] font-bold text-aqua-600 hover:underline px-1">Roster</button>
+          </div>
         </div>
-        <div id="courtBenchChips" class="flex flex-wrap gap-2"></div>
+        <div id="courtBenchChips" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
       </div>
     </section>
 
@@ -873,6 +898,8 @@
       const DEFAULT_ROSTER = [];
 
       const COURT_DISPLAY_ORDER = [4, 3, 2, 5, 6, 1];
+      const FRONT_ROW_ZONES = new Set([4, 3, 2]);
+      const BACK_ROW_ZONES = new Set([5, 6, 1]);
       const ZONE_META = {
         4: { label: 'Left Front', short: 'LF' },
         3: { label: 'Center Front', short: 'CF' },
@@ -897,6 +924,37 @@
         return { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' };
       }
 
+      function defaultLiberoSwaps() {
+        return { 1: {}, 2: {}, 3: {} };
+      }
+
+      function normalizeLiberoSwaps(obj) {
+        const out = defaultLiberoSwaps();
+        if (!obj || typeof obj !== 'object') return out;
+        for (let s = 1; s <= MAX_SETS; s++) {
+          const src = obj[s];
+          if (!src || typeof src !== 'object') continue;
+          for (let z = 1; z <= 6; z++) {
+            const entry = src[z];
+            if (entry && typeof entry === 'object' && entry.libero && entry.replaced) {
+              out[s][z] = { libero: String(entry.libero), replaced: String(entry.replaced) };
+            }
+          }
+        }
+        return out;
+      }
+
+      function normalizeAbsentList(list) {
+        if (!Array.isArray(list)) return [];
+        const seen = new Set();
+        const res = [];
+        list.forEach(n => {
+          const s = String(n || '').trim();
+          if (s && !seen.has(s)) { seen.add(s); res.push(s); }
+        });
+        return res;
+      }
+
       function createSeedMatches() {
         return [];
       }
@@ -916,6 +974,7 @@
           activeTab: 'log',
           showMiniCourt: true,
           showFullBenchCards: false,
+          showAttendanceDrawer: false,
           huddleMode: false,
           reviewScope: 'current',
           deepDivePlayer: '',
@@ -929,11 +988,13 @@
             lastStatus: ''
           },
           roster: [],
+          absentPlayers: [],
           lineups: {
             1: defaultLineup(),
             2: defaultLineup(),
             3: defaultLineup()
           },
+          liberoSwaps: defaultLiberoSwaps(),
           setServeStart: { 1: 'us', 2: 'us', 3: 'us' },
           serveOverride: { 1: null, 2: null, 3: null },
           events: [],
@@ -996,7 +1057,12 @@
               startZone: Math.min(6, Math.max(1, Number(ev._subMeta.startZone) || 1)),
               liveZone: ev._subMeta.liveZone ? Math.min(6, Math.max(1, Number(ev._subMeta.liveZone))) : undefined,
               oldVal: ev._subMeta.oldVal != null ? String(ev._subMeta.oldVal) : '',
-              newVal: ev._subMeta.newVal != null ? String(ev._subMeta.newVal) : ''
+              newVal: ev._subMeta.newVal != null ? String(ev._subMeta.newVal) : '',
+              isLiberoIn: Boolean(ev._subMeta.isLiberoIn),
+              isLiberoOut: Boolean(ev._subMeta.isLiberoOut),
+              liberoSwapRestored: ev._subMeta.liberoSwapRestored && typeof ev._subMeta.liberoSwapRestored === 'object'
+                ? { libero: String(ev._subMeta.liberoSwapRestored.libero || ''), replaced: String(ev._subMeta.liberoSwapRestored.replaced || '') }
+                : undefined
             };
           }
           if (ev._serveBefore === 'us' || ev._serveBefore === 'opp') {
@@ -1004,6 +1070,17 @@
           }
           if (ev._autoRotatedFrom && Number(ev._autoRotatedFrom) >= 1 && Number(ev._autoRotatedFrom) <= 6) {
             clean._autoRotatedFrom = Number(ev._autoRotatedFrom);
+          }
+          if (Array.isArray(ev._liberoAutoOuts) && ev._liberoAutoOuts.length) {
+            clean._liberoAutoOuts = ev._liberoAutoOuts
+              .filter(x => x && x.startZone && x.libero && x.replaced)
+              .map(x => ({
+                set: Math.min(MAX_SETS, Math.max(1, Number(x.set) || clean.set)),
+                startZone: Math.min(6, Math.max(1, Number(x.startZone) || 1)),
+                liveZone: Math.min(6, Math.max(1, Number(x.liveZone) || 4)),
+                libero: String(x.libero),
+                replaced: String(x.replaced)
+              }));
           }
           return clean;
         });
@@ -1023,6 +1100,8 @@
             2: normalizeLineup(m.lineups && m.lineups[2]),
             3: normalizeLineup(m.lineups && m.lineups[3])
           },
+          absentPlayers: normalizeAbsentList(m.absentPlayers),
+          liberoSwaps: normalizeLiberoSwaps(m.liberoSwaps),
           setServeStart: {
             1: m.setServeStart && m.setServeStart[1] === 'opp' ? 'opp' : 'us',
             2: m.setServeStart && m.setServeStart[2] === 'opp' ? 'opp' : 'us',
@@ -1039,7 +1118,12 @@
         if (!raw || typeof raw !== 'object') return base;
         const cleanRoster = Array.isArray(raw.roster)
           ? raw.roster.filter(p => p && typeof p === 'object' && p.number != null && String(p.number).trim() !== '')
-              .map(p => ({ id: p.id || ('p_' + String(p.number).trim()), number: String(p.number).trim(), name: p.name != null ? String(p.name) : '' }))
+              .map(p => ({
+                id: p.id || ('p_' + String(p.number).trim()),
+                number: String(p.number).trim(),
+                name: p.name != null ? String(p.name) : '',
+                isLibero: Boolean(p.isLibero)
+              }))
           : [];
         const merged = Object.assign(base, raw, {
           settings: Object.assign(base.settings, raw.settings && typeof raw.settings === 'object' ? raw.settings : {}),
@@ -1049,11 +1133,13 @@
             lastSyncAt: raw.sheetSync.lastSyncAt ? String(raw.sheetSync.lastSyncAt) : '',
             lastStatus: raw.sheetSync.lastStatus ? String(raw.sheetSync.lastStatus) : ''
           } : {}),
+          absentPlayers: normalizeAbsentList(raw.absentPlayers),
           lineups: {
             1: normalizeLineup(raw.lineups && raw.lineups[1]),
             2: normalizeLineup(raw.lineups && raw.lineups[2]),
             3: normalizeLineup(raw.lineups && raw.lineups[3])
           },
+          liberoSwaps: normalizeLiberoSwaps(raw.liberoSwaps),
           setServeStart: {
             1: raw.setServeStart && raw.setServeStart[1] === 'opp' ? 'opp' : 'us',
             2: raw.setServeStart && raw.setServeStart[2] === 'opp' ? 'opp' : 'us',
@@ -1108,6 +1194,8 @@
           tier: state.matchTier || 'Friendly',
           officialScore: state.officialScore || null,
           lineups: JSON.parse(JSON.stringify(state.lineups || { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() })),
+          absentPlayers: normalizeAbsentList(state.absentPlayers),
+          liberoSwaps: normalizeLiberoSwaps(state.liberoSwaps),
           setServeStart: Object.assign({ 1: 'us', 2: 'us', 3: 'us' }, state.setServeStart || {}),
           events: JSON.parse(JSON.stringify(state.events || [])),
           savedAt: new Date().toISOString()
@@ -1131,6 +1219,8 @@
         state.lineups = target.lineups
           ? JSON.parse(JSON.stringify(target.lineups))
           : { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() };
+        state.absentPlayers = normalizeAbsentList(target.absentPlayers);
+        state.liberoSwaps = normalizeLiberoSwaps(target.liberoSwaps);
         state.setServeStart = Object.assign({ 1: 'us', 2: 'us', 3: 'us' }, target.setServeStart || {});
         state.serveOverride = { 1: null, 2: null, 3: null };
         state.events = target.events ? JSON.parse(JSON.stringify(target.events)) : [];
@@ -1236,12 +1326,17 @@
       function mergeSheetData(data) {
         if (data.teamName) state.teamName = String(data.teamName).trim();
         if (Array.isArray(data.roster) && data.roster.length > 0) {
-          state.roster = data.roster.filter(p => p && p.number != null && String(p.number).trim() !== '').map(p => ({
-            id: p.id || ('p_' + String(p.number).trim()),
-            number: String(p.number).trim(),
-            name: p.name != null ? String(p.name).trim() : '',
-            team: p.team != null ? String(p.team).trim() : ''
-          }));
+          const prevLiberoSet = new Set(state.roster.filter(p => p && p.isLibero).map(p => String(p.number)));
+          state.roster = data.roster.filter(p => p && p.number != null && String(p.number).trim() !== '').map(p => {
+            const num = String(p.number).trim();
+            return {
+              id: p.id || ('p_' + num),
+              number: num,
+              name: p.name != null ? String(p.name).trim() : '',
+              team: p.team != null ? String(p.team).trim() : '',
+              isLibero: Boolean(p.isLibero) || prevLiberoSet.has(num)
+            };
+          });
           if (!state.deepDivePlayer && state.roster[0]) state.deepDivePlayer = state.roster[0].number;
         }
         const incomingEvents = Array.isArray(data.events) ? normalizeEvents(data.events) : [];
@@ -1263,6 +1358,8 @@
             officialScore: m.officialScore || null,
             resultNote: m.resultNote || '',
             lineups: existing && existing.lineups ? existing.lineups : { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() },
+            absentPlayers: existing ? normalizeAbsentList(existing.absentPlayers) : [],
+            liberoSwaps: existing ? normalizeLiberoSwaps(existing.liberoSwaps) : defaultLiberoSwaps(),
             events: []
           });
         });
@@ -1279,6 +1376,8 @@
               tier: ev.tier || (existing ? existing.tier : 'Gold'),
               officialScore: existing ? (existing.officialScore || null) : null,
               lineups: existing && existing.lineups ? existing.lineups : { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() },
+              absentPlayers: existing ? normalizeAbsentList(existing.absentPlayers) : [],
+              liberoSwaps: existing ? normalizeLiberoSwaps(existing.liberoSwaps) : defaultLiberoSwaps(),
               events: []
             });
           }
@@ -1305,6 +1404,8 @@
           state.matchTier = curMatch.tier || 'Gold';
           state.officialScore = curMatch.officialScore || null;
           state.lineups = curMatch.lineups ? JSON.parse(JSON.stringify(curMatch.lineups)) : { 1: defaultLineup(), 2: defaultLineup(), 3: defaultLineup() };
+          state.absentPlayers = normalizeAbsentList(curMatch.absentPlayers);
+          state.liberoSwaps = normalizeLiberoSwaps(curMatch.liberoSwaps);
           state.events = curMatch.events ? JSON.parse(JSON.stringify(curMatch.events)) : [];
         }
         state.offlineMode = false;
@@ -1695,6 +1796,13 @@
         return CLOCKWISE_CYCLE[(idx - steps + 6) % 6];
       }
 
+      function getLiveZoneForStartZone(startZone, rotation) {
+        const steps = (Number(rotation) - 1 + 6) % 6;
+        const idx = CLOCKWISE_CYCLE.indexOf(Number(startZone));
+        if (idx === -1) return Number(startZone);
+        return CLOCKWISE_CYCLE[(idx + steps) % 6];
+      }
+
       function getActiveCourtMapFromLineups(lineupsObj, setNum, rotation) {
         const lineup = (lineupsObj && lineupsObj[setNum]) || defaultLineup();
         const result = {};
@@ -1721,33 +1829,322 @@
         return archived && archived.lineups ? archived.lineups : null;
       }
 
-      function assignPlayerToStartZone(setNum, startZone, playerNum) {
-        const lineup = state.lineups[setNum];
-        const newVal = String(playerNum || '');
+      // ---------- Libero & Game-Day Attendance Helpers ----------
+      function isPlayerLibero(num) {
+        const p = getPlayerByNumber(num);
+        return Boolean(p && p.isLibero);
+      }
+
+      function togglePlayerLibero(num) {
+        const p = getPlayerByNumber(num);
+        if (!p) return;
+        p.isLibero = !p.isLibero;
+        if (!p.isLibero && state.liberoSwaps) {
+          for (let s = 1; s <= MAX_SETS; s++) {
+            const swaps = state.liberoSwaps[s] || {};
+            Object.keys(swaps).forEach(sz => {
+              if (swaps[sz] && String(swaps[sz].libero) === String(p.number)) {
+                delete swaps[sz];
+              }
+            });
+          }
+        }
+        saveState();
+        renderAll();
+        triggerHaptic(10);
+        if (p.isLibero) {
+          const cm = getActiveCourtMap(state.activeSet, state.activeRotation);
+          let frontZ = null;
+          for (let z = 1; z <= 6; z++) {
+            if (String(cm[z]) === String(p.number) && FRONT_ROW_ZONES.has(z)) frontZ = z;
+          }
+          if (frontZ) {
+            showToast(`${formatPlayerShort(p.number)} marked as Libero (back-row only — currently in Front Row Z${frontZ})`, 'error');
+          } else {
+            showToast(`${formatPlayerShort(p.number)} marked as Libero (Back Row only)`, 'success');
+          }
+        } else {
+          showToast(`${formatPlayerShort(p.number)} unmarked as Libero`);
+        }
+      }
+
+      function isPlayerAbsent(num) {
+        if (!num || !Array.isArray(state.absentPlayers)) return false;
+        return state.absentPlayers.includes(String(num));
+      }
+
+      function markPlayerPresent(num) {
+        if (!num) return;
+        const s = String(num);
+        if (!Array.isArray(state.absentPlayers)) state.absentPlayers = [];
+        const idx = state.absentPlayers.indexOf(s);
+        if (idx >= 0) state.absentPlayers.splice(idx, 1);
+      }
+
+      function togglePlayerAbsent(num) {
+        if (!num) return;
+        const s = String(num);
+        if (!Array.isArray(state.absentPlayers)) state.absentPlayers = [];
+        const cm = getActiveCourtMap(state.activeSet, state.activeRotation);
+        const onCourt = Object.values(cm).some(v => String(v) === s);
+        if (onCourt && !isPlayerAbsent(s)) {
+          showToast(`Sub ${formatPlayerShort(s)} off court before marking Out`, 'error');
+          return;
+        }
+        const idx = state.absentPlayers.indexOf(s);
+        if (idx >= 0) {
+          state.absentPlayers.splice(idx, 1);
+          saveState();
+          renderAll();
+          triggerHaptic(10);
+          showToast(`${formatPlayerShort(s)} marked Bench (Here)`, 'success');
+        } else {
+          state.absentPlayers.push(s);
+          saveState();
+          renderAll();
+          triggerHaptic(10);
+          showToast(`${formatPlayerShort(s)} marked Out for this game`);
+        }
+      }
+
+      function markAllPlayersPresent() {
+        state.absentPlayers = [];
+        saveState();
+        renderAll();
+        triggerHaptic(10);
+        showToast('All roster players marked Here', 'success');
+      }
+
+      function markOffCourtPlayersOut() {
+        const cm = getActiveCourtMap(state.activeSet, state.activeRotation);
+        const onCourtSet = new Set(Object.values(cm).filter(Boolean).map(String));
+        const swaps = (state.liberoSwaps && state.liberoSwaps[state.activeSet]) || {};
+        const protectedReplaced = new Set(Object.values(swaps).map(x => String(x.replaced)));
+        state.absentPlayers = state.roster
+          .map(p => String(p.number))
+          .filter(n => !onCourtSet.has(n) && !protectedReplaced.has(n));
+        saveState();
+        renderAll();
+        triggerHaptic(10);
+        showToast('Marked all off-court players Out (tap any bench player to check them in)');
+      }
+
+      function getLiberoSwapForStartZone(setNum, startZone) {
+        const swaps = state.liberoSwaps && state.liberoSwaps[Number(setNum)];
+        return (swaps && swaps[Number(startZone)]) ? swaps[Number(startZone)] : null;
+      }
+
+      function findLiberoSwapByReplaced(setNum, replacedNum) {
+        const swaps = state.liberoSwaps && state.liberoSwaps[Number(setNum)];
+        if (!swaps) return null;
+        for (let sz = 1; sz <= 6; sz++) {
+          if (swaps[sz] && String(swaps[sz].replaced) === String(replacedNum)) {
+            return { startZone: sz, libero: swaps[sz].libero, replaced: swaps[sz].replaced };
+          }
+        }
+        return null;
+      }
+
+      function liberoIn(setNum, liveZone, liberoNum) {
+        const s = Number(setNum);
+        const lz = Number(liveZone);
+        const lib = String(liberoNum || '');
+        if (!lib) return false;
+        if (!BACK_ROW_ZONES.has(lz)) {
+          showToast(`Libero ${formatPlayerShort(lib)} can only play in Back Row (Z5, Z6, Z1)`, 'error');
+          return false;
+        }
+        if (!state.liberoSwaps) state.liberoSwaps = defaultLiberoSwaps();
+        if (!state.liberoSwaps[s]) state.liberoSwaps[s] = {};
+
+        const startZone = getStartZoneForLiveZone(lz, state.activeRotation);
+        const lineup = state.lineups[s];
         const oldVal = lineup[startZone] ? String(lineup[startZone]) : '';
+        if (oldVal === lib) return false;
+
+        // If this Libero is already active in another zone this set, restore that slot first
+        for (let sz = 1; sz <= 6; sz++) {
+          if (sz !== startZone && String(lineup[sz]) === lib) {
+            const prevSwap = state.liberoSwaps[s][sz];
+            lineup[sz] = prevSwap ? prevSwap.replaced : '';
+            delete state.liberoSwaps[s][sz];
+          }
+        }
+
+        // If target zone already had a different Libero swap, replace the original paired player
+        const existingTargetSwap = state.liberoSwaps[s][startZone];
+        const pairedReplaced = existingTargetSwap ? existingTargetSwap.replaced : oldVal;
+
+        markPlayerPresent(lib);
+        lineup[startZone] = lib;
+        if (pairedReplaced && pairedReplaced !== lib) {
+          state.liberoSwaps[s][startZone] = { libero: lib, replaced: pairedReplaced };
+        } else {
+          delete state.liberoSwaps[s][startZone];
+        }
+
+        const inName = getPlayerName(lib) || '';
+        const outName = oldVal ? (getPlayerName(oldVal) || '') : '';
+        if (oldVal) {
+          state.events.push({
+            id: makeId(),
+            timestamp: new Date().toISOString(),
+            date: state.matchDate || getTodayISO(),
+            match: state.matchName || 'Match',
+            tier: state.matchTier || 'Friendly',
+            set: s,
+            rotation: Number(state.activeRotation),
+            player: lib,
+            playerName: inName,
+            statType: 'Substitution',
+            zone: `Z${lz}`,
+            outcome: `Libero In: #${lib}${inName ? ' ' + inName : ''} / Out: #${oldVal}${outName ? ' ' + outName : ''}`,
+            _subMeta: { set: s, startZone: Number(startZone), liveZone: lz, oldVal, newVal: lib, isLiberoIn: true }
+          });
+        }
+        saveState();
+        renderAll();
+        triggerHaptic(15);
+        showToast(
+          oldVal
+            ? `Libero In (Z${lz}): ${formatPlayerShort(lib)} for ${formatPlayerShort(oldVal)}`
+            : `Libero ${formatPlayerShort(lib)} assigned to Z${lz}`,
+          'success',
+          { undoable: Boolean(oldVal) }
+        );
+        if (oldVal) scheduleAutoSync();
+        return true;
+      }
+
+      function liberoOut(setNum, startZone, liveZone) {
+        const s = Number(setNum);
+        const sz = Number(startZone);
+        const swap = getLiberoSwapForStartZone(s, sz);
+        if (!swap) return false;
+        const lz = Number(liveZone) || getLiveZoneForStartZone(sz, state.activeRotation);
+        state.lineups[s][sz] = swap.replaced;
+        delete state.liberoSwaps[s][sz];
+
+        const inName = getPlayerName(swap.replaced) || '';
+        const outName = getPlayerName(swap.libero) || '';
+        state.events.push({
+          id: makeId(),
+          timestamp: new Date().toISOString(),
+          date: state.matchDate || getTodayISO(),
+          match: state.matchName || 'Match',
+          tier: state.matchTier || 'Friendly',
+          set: s,
+          rotation: Number(state.activeRotation),
+          player: swap.replaced,
+          playerName: inName,
+          statType: 'Substitution',
+          zone: `Z${lz}`,
+          outcome: `Libero Out: #${swap.libero}${outName ? ' ' + outName : ''} / In: #${swap.replaced}${inName ? ' ' + inName : ''}`,
+          _subMeta: {
+            set: s,
+            startZone: sz,
+            liveZone: lz,
+            oldVal: swap.libero,
+            newVal: swap.replaced,
+            isLiberoOut: true,
+            liberoSwapRestored: { libero: swap.libero, replaced: swap.replaced }
+          }
+        });
+        saveState();
+        renderAll();
+        triggerHaptic(15);
+        showToast(`Libero Out (Z${lz}): ${formatPlayerShort(swap.replaced)} back in`, 'success', { undoable: true });
+        scheduleAutoSync();
+        return true;
+      }
+
+      function enforceLiberoBackRow(setNum, newRotation) {
+        const s = Number(setNum);
+        const rot = Number(newRotation) || 1;
+        const swaps = (state.liberoSwaps && state.liberoSwaps[s]) || {};
+        const autoOuts = [];
+        Object.keys(swaps).forEach(szKey => {
+          const sz = Number(szKey);
+          const swap = swaps[sz];
+          if (!swap || !swap.libero || !swap.replaced) return;
+          const lz = getLiveZoneForStartZone(sz, rot);
+          if (FRONT_ROW_ZONES.has(lz)) {
+            state.lineups[s][sz] = swap.replaced;
+            delete swaps[sz];
+            autoOuts.push({ set: s, startZone: sz, liveZone: lz, libero: swap.libero, replaced: swap.replaced });
+          }
+        });
+        const unpairedWarnings = [];
+        const cm = getActiveCourtMap(s, rot);
+        [4, 3, 2].forEach(z => {
+          if (cm[z] && isPlayerLibero(cm[z])) {
+            unpairedWarnings.push({ liveZone: z, libero: cm[z] });
+          }
+        });
+        return { autoOuts, unpairedWarnings };
+      }
+
+      function assignPlayerToStartZone(setNum, startZone, playerNum) {
+        const s = Number(setNum);
+        const sz = Number(startZone);
+        const lineup = state.lineups[s];
+        const newVal = String(playerNum || '');
+        const oldVal = lineup[sz] ? String(lineup[sz]) : '';
         if (newVal === oldVal) return;
+
+        const liveZone = getLiveZoneForStartZone(sz, state.activeRotation);
+        if (newVal && isPlayerLibero(newVal)) {
+          if (FRONT_ROW_ZONES.has(liveZone)) {
+            renderAll();
+            showToast(`${formatPlayerShort(newVal)} is a Libero (Back Row only: Z5, Z6, Z1)`, 'error');
+            return;
+          }
+          // Check if Libero is not already in another zone — use paired Libero In!
+          let alreadyOnCourt = false;
+          for (let z = 1; z <= 6; z++) {
+            if (z !== sz && String(lineup[z]) === newVal) { alreadyOnCourt = true; break; }
+          }
+          if (!alreadyOnCourt && oldVal) {
+            liberoIn(s, liveZone, newVal);
+            return;
+          }
+        }
+
+        if (newVal) markPlayerPresent(newVal);
 
         if (newVal) {
           let existingZone = null;
           for (let z = 1; z <= 6; z++) {
-            if (z !== Number(startZone) && String(lineup[z]) === newVal) {
+            if (z !== sz && String(lineup[z]) === newVal) {
               existingZone = z;
               break;
             }
           }
           if (existingZone !== null) {
+            const existingLiveZ = getLiveZoneForStartZone(existingZone, state.activeRotation);
+            if (oldVal && isPlayerLibero(oldVal) && FRONT_ROW_ZONES.has(existingLiveZ)) {
+              renderAll();
+              showToast(`Cannot move Libero ${formatPlayerShort(oldVal)} into Front Row Z${existingLiveZ}`, 'error');
+              return;
+            }
             lineup[existingZone] = oldVal;
-            lineup[startZone] = newVal;
+            lineup[sz] = newVal;
+            if (state.liberoSwaps && state.liberoSwaps[s]) {
+              delete state.liberoSwaps[s][existingZone];
+              delete state.liberoSwaps[s][sz];
+            }
             saveState();
             renderAll();
             triggerHaptic(10);
-            showToast(`Swapped ${formatPlayerShort(newVal)} (Z${existingZone} ↔ Z${startZone})`, 'success');
+            showToast(`Swapped ${formatPlayerShort(newVal)} (Z${existingZone} ↔ Z${sz})`, 'success');
             return;
           }
         }
-        lineup[startZone] = newVal;
+        lineup[sz] = newVal;
+        if (state.liberoSwaps && state.liberoSwaps[s] && state.liberoSwaps[s][sz]) {
+          delete state.liberoSwaps[s][sz];
+        }
         if (oldVal && newVal) {
-          const liveZone = ((Number(startZone) - (Number(state.activeRotation) - 1) + 5) % 6) + 1;
           const inName = getPlayerName(newVal) || '';
           const outName = getPlayerName(oldVal) || '';
           state.events.push({
@@ -1756,14 +2153,14 @@
             date: state.matchDate || getTodayISO(),
             match: state.matchName || 'Match',
             tier: state.matchTier || 'Friendly',
-            set: Number(setNum),
+            set: s,
             rotation: Number(state.activeRotation),
             player: newVal,
             playerName: inName,
             statType: 'Substitution',
             zone: `Z${liveZone}`,
             outcome: `In: #${newVal}${inName ? ' ' + inName : ''} / Out: #${oldVal}${outName ? ' ' + outName : ''}`,
-            _subMeta: { set: Number(setNum), startZone: Number(startZone), liveZone, oldVal, newVal }
+            _subMeta: { set: s, startZone: sz, liveZone, oldVal, newVal }
           });
           saveState();
           renderAll();
@@ -1775,38 +2172,107 @@
         saveState();
         renderAll();
         triggerHaptic(10);
-        if (newVal) showToast(`Assigned ${formatPlayerShort(newVal)} to Zone ${startZone}`, 'success');
+        if (newVal) showToast(`Assigned ${formatPlayerShort(newVal)} to Zone ${sz}`, 'success');
       }
 
       function openSubModalForLiveZone(liveZone) {
-        const startZone = getStartZoneForLiveZone(liveZone, state.activeRotation);
+        const lz = Number(liveZone);
+        const isFrontRow = FRONT_ROW_ZONES.has(lz);
+        const startZone = getStartZoneForLiveZone(lz, state.activeRotation);
         const curNum = state.lineups[state.activeSet][startZone] || '';
-        document.getElementById('subModalTitle').textContent = `Zone ${liveZone} (${ZONE_META[liveZone].label})`;
-        document.getElementById('subModalSubtitle').textContent = curNum ? `Currently: ${formatPlayerShort(curNum)}` : 'Currently empty';
+        const activeSwap = getLiberoSwapForStartZone(state.activeSet, startZone);
+        document.getElementById('subModalTitle').textContent = `Zone ${lz} (${ZONE_META[lz].label})`;
+        document.getElementById('subModalSubtitle').textContent = curNum
+          ? `Currently: ${formatPlayerShort(curNum)}${activeSwap ? ` (Libero for ${formatPlayerShort(activeSwap.replaced)})` : ''}`
+          : 'Currently empty';
         const list = document.getElementById('subModalList');
         list.innerHTML = '';
+
+        if (activeSwap) {
+          const outBtn = document.createElement('button');
+          outBtn.type = 'button';
+          outBtn.className = 'tap-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl border-2 bg-violet-50 hover:bg-violet-100 border-violet-300 text-left';
+          outBtn.innerHTML = `
+            <span class="text-sm font-extrabold text-violet-950">Swap ${escapeHtml(formatPlayerShort(activeSwap.replaced))} Back In</span>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-violet-600 text-white">Libero Out</span>
+          `;
+          outBtn.addEventListener('click', () => {
+            liberoOut(state.activeSet, startZone, lz);
+            closeSubModal();
+          });
+          list.appendChild(outBtn);
+        }
 
         const courtMap = getActiveCourtMap(state.activeSet, state.activeRotation);
         const zoneByPlayer = {};
         for (let z = 1; z <= 6; z++) if (courtMap[z]) zoneByPlayer[courtMap[z]] = z;
 
-        state.roster.forEach(p => {
+        // Sort: present bench & Liberos first, on-court next, absent (Out) at bottom
+        const sortedRoster = state.roster.slice().sort((a, b) => {
+          const aAbs = isPlayerAbsent(a.number) ? 1 : 0;
+          const bAbs = isPlayerAbsent(b.number) ? 1 : 0;
+          if (aAbs !== bAbs) return aAbs - bAbs;
+          const aLib = a.isLibero && !isFrontRow ? 0 : 1;
+          const bLib = b.isLibero && !isFrontRow ? 0 : 1;
+          return aLib - bLib;
+        });
+
+        sortedRoster.forEach(p => {
           const isCurrent = String(p.number) === String(curNum);
           const onZone = zoneByPlayer[p.number];
+          const isLib = Boolean(p.isLibero);
+          const isOut = isPlayerAbsent(p.number);
+          const blockedFrontLibero = isLib && isFrontRow && !isCurrent;
           const btn = document.createElement('button');
           btn.type = 'button';
+          btn.disabled = blockedFrontLibero;
           btn.className = 'tap-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left ' +
-            (isCurrent ? 'bg-aqua-50 border-aqua-400' : 'bg-slate-50 hover:bg-ice-100 border-slate-200');
+            (blockedFrontLibero
+              ? 'bg-slate-50 border-slate-200 opacity-50 cursor-not-allowed'
+              : isCurrent
+                ? 'bg-aqua-50 border-aqua-400'
+                : isLib && !onZone
+                  ? 'bg-violet-50/70 hover:bg-violet-100 border-violet-200'
+                  : isOut
+                    ? 'bg-slate-50/60 hover:bg-slate-100 border-dashed border-slate-300 opacity-75'
+                    : 'bg-slate-50 hover:bg-ice-100 border-slate-200');
+          const badgeCls = blockedFrontLibero
+            ? 'bg-violet-100 text-violet-700'
+            : isCurrent
+              ? 'bg-aqua-500 text-white'
+              : isLib && !onZone
+                ? 'bg-violet-600 text-white'
+                : onZone
+                  ? 'bg-navy-900 text-white'
+                  : isOut
+                    ? 'bg-slate-200 text-slate-500'
+                    : 'bg-slate-200 text-slate-600';
+          const badgeTxt = blockedFrontLibero
+            ? 'Libero · Back Row Only'
+            : isCurrent
+              ? 'Current'
+              : isLib && !onZone
+                ? (isOut ? 'Libero · Out' : 'Libero In')
+                : onZone
+                  ? `On Court Z${onZone} (Swap)`
+                  : isOut
+                    ? 'Out (Mark Here)'
+                    : 'Bench';
           btn.innerHTML = `
-            <span class="text-sm font-bold text-navy-900">${escapeHtml(formatPlayerShort(p.number))}</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isCurrent ? 'bg-aqua-500 text-white' : onZone ? 'bg-navy-900 text-white' : 'bg-slate-200 text-slate-600'}">
-              ${isCurrent ? 'Current' : onZone ? 'On Court Z' + onZone + ' (Swap)' : 'Bench'}
+            <span class="flex items-center gap-1.5 min-w-0">
+              <span class="text-sm font-bold text-navy-900 truncate">${escapeHtml(formatPlayerShort(p.number))}</span>
+              ${isLib ? '<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-violet-600 text-white shrink-0">L</span>' : ''}
+            </span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badgeCls}">
+              ${badgeTxt}
             </span>
           `;
-          btn.addEventListener('click', () => {
-            assignPlayerToStartZone(state.activeSet, startZone, p.number);
-            closeSubModal();
-          });
+          if (!blockedFrontLibero) {
+            btn.addEventListener('click', () => {
+              assignPlayerToStartZone(state.activeSet, startZone, p.number);
+              closeSubModal();
+            });
+          }
           list.appendChild(btn);
         });
         document.getElementById('subModal').classList.remove('hidden');
@@ -1816,25 +2282,35 @@
         const setNum = state.activeSet;
         const rot = state.activeRotation;
         const courtMap = getActiveCourtMap(setNum, rot);
-        document.getElementById('subModalTitle').textContent = `Sub In ${formatPlayerShort(benchPlayerNum)}`;
-        document.getElementById('subModalSubtitle').textContent = `Replace a player on court (Set ${setNum} · R${rot}):`;
+        const isLib = isPlayerLibero(benchPlayerNum);
+        document.getElementById('subModalTitle').textContent = isLib
+          ? `Libero In: ${formatPlayerShort(benchPlayerNum)}`
+          : `Sub In ${formatPlayerShort(benchPlayerNum)}`;
+        document.getElementById('subModalSubtitle').textContent = isLib
+          ? `Pick a Back-Row zone (Set ${setNum} · R${rot}) — auto-swaps back out at Front Row:`
+          : `Replace a player on court (Set ${setNum} · R${rot}):`;
         const list = document.getElementById('subModalList');
         list.innerHTML = '';
 
-        COURT_DISPLAY_ORDER.forEach(z => {
+        const zonesToShow = isLib ? [5, 6, 1] : COURT_DISPLAY_ORDER;
+        zonesToShow.forEach(z => {
           const onCourtNum = courtMap[z];
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'tap-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-aqua-50 border border-slate-200 hover:border-aqua-400 text-left';
+          btn.className = 'tap-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left ' +
+            (isLib
+              ? 'bg-violet-50/70 hover:bg-violet-100 border-violet-200 hover:border-violet-400'
+              : 'bg-slate-50 hover:bg-aqua-50 border-slate-200 hover:border-aqua-400');
           btn.innerHTML = `
             <span class="flex items-center gap-2">
-              <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${z === 1 ? 'bg-amber-200 text-amber-900' : 'bg-navy-900 text-white'}">Z${z}</span>
+              <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isLib ? 'bg-violet-600 text-white' : z === 1 ? 'bg-amber-200 text-amber-900' : 'bg-navy-900 text-white'}">Z${z}</span>
               <span class="text-sm font-bold text-navy-900">${escapeHtml(formatPlayerShort(onCourtNum))}</span>
             </span>
             <span class="text-[11px] font-semibold text-slate-500">${ZONE_META[z].short}</span>
           `;
           btn.addEventListener('click', () => {
-            assignPlayerToStartZone(setNum, getStartZoneForLiveZone(z, rot), benchPlayerNum);
+            if (isLib) liberoIn(setNum, z, benchPlayerNum);
+            else assignPlayerToStartZone(setNum, getStartZoneForLiveZone(z, rot), benchPlayerNum);
             closeSubModal();
           });
           list.appendChild(btn);
@@ -1970,10 +2446,16 @@
           ev._serveBefore = prevSide;
         }
         let autoRotated = false;
+        let liberoAutoOuts = [];
         if (isOur && prevSide === 'opp') {
           ev._autoRotatedFrom = prevRot;
           state.activeRotation = prevRot >= 6 ? 1 : prevRot + 1;
           autoRotated = true;
+          const enf = enforceLiberoBackRow(activeS, state.activeRotation);
+          if (enf.autoOuts.length > 0) {
+            liberoAutoOuts = enf.autoOuts;
+            ev._liberoAutoOuts = enf.autoOuts;
+          }
         }
         state.events.push(ev);
         if ((isOur || isOpp) && state.serveOverride) {
@@ -1990,6 +2472,10 @@
         if (autoRotated) {
           const nextSrv = getActiveCourtMap(activeS, state.activeRotation)[1];
           possessionNote = ` · Side-Out → R${state.activeRotation} Serving${nextSrv ? ' (' + formatPlayerShort(nextSrv) + ')' : ''}!`;
+          if (liberoAutoOuts.length > 0) {
+            const lo = liberoAutoOuts[0];
+            possessionNote += ` · Libero Auto-Out (Z${lo.liveZone}): #${lo.replaced} in`;
+          }
         } else if (prevSide !== nextSide) {
           possessionNote = nextSide === 'opp' ? ' · Now Receiving' : ' · Side-Out: Serving!';
         }
@@ -2014,10 +2500,20 @@
           }
           if (meta && state.lineups[meta.set]) {
             state.lineups[meta.set][meta.startZone] = meta.oldVal;
-            const dispZone = meta.liveZone || (((Number(meta.startZone) - (Number(removed.rotation) - 1) + 5) % 6) + 1);
+            if (!state.liberoSwaps) state.liberoSwaps = defaultLiberoSwaps();
+            if (!state.liberoSwaps[meta.set]) state.liberoSwaps[meta.set] = {};
+            if (meta.isLiberoIn) {
+              delete state.liberoSwaps[meta.set][meta.startZone];
+            } else if (meta.isLiberoOut && meta.liberoSwapRestored && meta.liberoSwapRestored.libero && meta.liberoSwapRestored.replaced) {
+              state.liberoSwaps[meta.set][meta.startZone] = {
+                libero: meta.liberoSwapRestored.libero,
+                replaced: meta.liberoSwapRestored.replaced
+              };
+            }
+            const dispZone = meta.liveZone || getLiveZoneForStartZone(meta.startZone, Number(removed.rotation) || 1);
             saveState();
             renderAll();
-            showToast(`Undid Sub: Restored #${meta.oldVal} (Z${dispZone})`);
+            showToast(`Undid ${meta.isLiberoIn ? 'Libero In' : meta.isLiberoOut ? 'Libero Out' : 'Sub'}: Restored #${meta.oldVal} (Z${dispZone})`);
             scheduleAutoSync();
             return;
           }
@@ -2026,6 +2522,19 @@
         if (removed._autoRotatedFrom && Number(removed._autoRotatedFrom) >= 1 && Number(removed._autoRotatedFrom) <= 6) {
           state.activeRotation = Number(removed._autoRotatedFrom);
           rotRestoredNote = ` · Restored R${state.activeRotation}`;
+        }
+        if (Array.isArray(removed._liberoAutoOuts) && removed._liberoAutoOuts.length > 0) {
+          if (!state.liberoSwaps) state.liberoSwaps = defaultLiberoSwaps();
+          removed._liberoAutoOuts.forEach(lo => {
+            const s = Number(lo.set) || Number(removed.set) || 1;
+            const sz = Number(lo.startZone);
+            if (state.lineups[s] && sz >= 1 && sz <= 6) {
+              state.lineups[s][sz] = String(lo.libero);
+              if (!state.liberoSwaps[s]) state.liberoSwaps[s] = {};
+              state.liberoSwaps[s][sz] = { libero: String(lo.libero), replaced: String(lo.replaced) };
+            }
+          });
+          rotRestoredNote += ` · Restored Libero`;
         }
         saveState();
         renderAll();
@@ -2456,26 +2965,52 @@
         const isZ1 = zoneNum === 1;
         const isActiveServer = isZ1 && isUsServing !== false;
         const isZ1Receiving = isZ1 && isUsServing === false;
+        const isLib = Boolean(player.isLibero);
+        const startZ = zoneNum ? getStartZoneForLiveZone(zoneNum, state.activeRotation) : null;
+        const activeSwap = startZ ? getLiberoSwapForStartZone(state.activeSet, startZ) : null;
+        const isPairedLiberoOnCourt = Boolean(activeSwap && String(activeSwap.libero) === String(player.number));
+        const replacedSwap = isBench ? findLiberoSwapByReplaced(state.activeSet, player.number) : null;
+
         card.className = 'bg-white rounded-2xl shadow-sm border p-3 flex flex-col gap-2.5 ' +
           (isActiveServer
             ? 'border-amber-400 ring-2 ring-amber-200/70'
-            : isZ1Receiving
-              ? 'border-sky-300'
-              : isBench
-                ? 'border-slate-200 opacity-95'
-                : 'border-slate-200');
+            : isPairedLiberoOnCourt || (isLib && !isBench)
+              ? 'border-violet-400 ring-1 ring-violet-200'
+              : isZ1Receiving
+                ? 'border-sky-300'
+                : isBench
+                  ? 'border-slate-200 opacity-95'
+                  : 'border-slate-200');
 
         const header = document.createElement('div');
         header.className = 'flex items-center justify-between gap-2';
 
+        const avatarCls = isActiveServer
+          ? 'bg-amber-500'
+          : isLib
+            ? 'bg-violet-600'
+            : isZ1Receiving
+              ? 'bg-sky-600'
+              : isBench
+                ? 'bg-slate-600'
+                : 'bg-navy-900';
+
+        const zoneBadgeHtml = zoneNum
+          ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isActiveServer ? 'bg-amber-100 text-amber-900 border border-amber-300' : isLib ? 'bg-violet-100 text-violet-900 border border-violet-300' : isZ1Receiving ? 'bg-sky-100 text-sky-900 border border-sky-300' : 'bg-ice-100 text-navy-900'}">Z${zoneNum}${isActiveServer ? ' · Srv' : isZ1Receiving ? ' · Rec' : ''}${isLib ? ' · L' : ''}</span>`
+          : (replacedSwap
+              ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 border border-violet-200">Out for L (#${escapeHtml(replacedSwap.libero)})</span>`
+              : isLib
+                ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 border border-violet-300">Libero</span>`
+                : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Bench</span>`);
+
         const left = document.createElement('div');
         left.className = 'flex items-center gap-2 min-w-0';
         left.innerHTML = `
-          <span class="w-9 h-9 rounded-xl ${isActiveServer ? 'bg-amber-500' : isZ1Receiving ? 'bg-sky-600' : isBench ? 'bg-slate-600' : 'bg-navy-900'} text-white font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums">#${escapeHtml(player.number)}</span>
+          <span class="w-9 h-9 rounded-xl ${avatarCls} text-white font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums">#${escapeHtml(player.number)}</span>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-sm font-bold text-navy-900 truncate">${escapeHtml(player.name || `Player ${player.number}`)}</span>
-              ${zoneNum ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded ${isActiveServer ? 'bg-amber-100 text-amber-900 border border-amber-300' : isZ1Receiving ? 'bg-sky-100 text-sky-900 border border-sky-300' : 'bg-ice-100 text-navy-900'}">Z${zoneNum}${isActiveServer ? ' · Srv' : isZ1Receiving ? ' · Rec' : ''}</span>` : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">Bench</span>`}
+              ${zoneBadgeHtml}
             </div>
             <div class="text-[10px] font-medium text-slate-500 tabular-nums">
               S/F ${st.centerS + st.lineS}/${st.centerF + st.lineF} · Blk'd ${st.intoBlock} · E ${st.unfErr} · BP ${st.badPass} · NC ${st.noCoverage}
@@ -2488,15 +3023,30 @@
 
         const swapBtn = document.createElement('button');
         swapBtn.type = 'button';
-        swapBtn.className = 'tap-btn min-h-[34px] text-[11px] font-bold px-2.5 py-1 rounded-lg border ' +
-          (isBench
-            ? 'bg-aqua-50 hover:bg-aqua-100 text-aqua-600 border-aqua-200'
-            : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200');
-        swapBtn.textContent = isBench ? 'Sub In' : 'Sub';
-        swapBtn.addEventListener('click', () => {
-          if (isBench) openSubModalForBenchPlayer(player.number);
-          else openSubModalForLiveZone(zoneNum);
-        });
+        if (isPairedLiberoOnCourt) {
+          swapBtn.className = 'tap-btn min-h-[34px] text-[11px] font-extrabold px-2.5 py-1 rounded-lg border bg-violet-100 hover:bg-violet-200 text-violet-900 border-violet-300';
+          swapBtn.textContent = 'Libero Out';
+          swapBtn.title = `Swap #${activeSwap.replaced} back into Z${zoneNum}`;
+          swapBtn.addEventListener('click', () => liberoOut(state.activeSet, startZ, zoneNum));
+        } else if (replacedSwap) {
+          swapBtn.className = 'tap-btn min-h-[34px] text-[11px] font-extrabold px-2.5 py-1 rounded-lg border bg-violet-100 hover:bg-violet-200 text-violet-900 border-violet-300';
+          swapBtn.textContent = 'Swap Back';
+          swapBtn.addEventListener('click', () => liberoOut(state.activeSet, replacedSwap.startZone));
+        } else if (isBench && isLib) {
+          swapBtn.className = 'tap-btn min-h-[34px] text-[11px] font-extrabold px-2.5 py-1 rounded-lg border bg-violet-600 hover:bg-violet-700 text-white border-violet-600';
+          swapBtn.textContent = 'Libero In';
+          swapBtn.addEventListener('click', () => openSubModalForBenchPlayer(player.number));
+        } else {
+          swapBtn.className = 'tap-btn min-h-[34px] text-[11px] font-bold px-2.5 py-1 rounded-lg border ' +
+            (isBench
+              ? 'bg-aqua-50 hover:bg-aqua-100 text-aqua-600 border-aqua-200'
+              : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200');
+          swapBtn.textContent = isBench ? 'Sub In' : 'Sub';
+          swapBtn.addEventListener('click', () => {
+            if (isBench) openSubModalForBenchPlayer(player.number);
+            else openSubModalForLiveZone(zoneNum);
+          });
+        }
 
         const pctBadge = document.createElement('span');
         pctBadge.className = 'text-[11px] font-extrabold text-aqua-600 bg-aqua-50 border border-aqua-200 px-1.5 py-1 rounded-lg tabular-nums';
@@ -2570,23 +3120,39 @@
       }
 
       function buildCompactBenchCard(player, st) {
+        const isLib = Boolean(player.isLibero);
+        const replacedSwap = findLiberoSwapByReplaced(state.activeSet, player.number);
         const card = document.createElement('div');
-        card.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 px-3 py-2.5 flex items-center justify-between gap-2';
+        card.className = 'bg-white rounded-2xl shadow-sm border px-3 py-2.5 flex items-center justify-between gap-2 ' +
+          (isLib || replacedSwap ? 'border-violet-300 bg-violet-50/20' : 'border-slate-200');
+        const btnCls = replacedSwap
+          ? 'bg-violet-100 hover:bg-violet-200 text-violet-900 border-violet-300'
+          : isLib
+            ? 'bg-violet-600 hover:bg-violet-700 text-white border-violet-600'
+            : 'bg-aqua-50 hover:bg-aqua-100 text-aqua-600 border-aqua-200';
+        const btnText = replacedSwap ? 'Swap Back' : isLib ? 'Libero In' : 'Sub In';
         card.innerHTML = `
           <div class="flex items-center gap-2 min-w-0">
-            <span class="w-8 h-8 rounded-xl bg-slate-600 text-white font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums">#${escapeHtml(player.number)}</span>
+            <span class="w-8 h-8 rounded-xl ${isLib ? 'bg-violet-600' : 'bg-slate-600'} text-white font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums">#${escapeHtml(player.number)}</span>
             <div class="min-w-0">
-              <div class="text-sm font-bold text-navy-900 truncate">${escapeHtml(player.name || `Player ${player.number}`)}</div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-bold text-navy-900 truncate">${escapeHtml(player.name || `Player ${player.number}`)}</span>
+                ${isLib ? '<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 border border-violet-300">L · Back Row</span>' : ''}
+                ${replacedSwap ? `<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-violet-100 text-violet-900">Out for L (#${escapeHtml(replacedSwap.libero)})</span>` : ''}
+              </div>
               <div class="text-[10px] font-medium text-slate-500 tabular-nums">
                 S/F ${st.centerS + st.lineS}/${st.centerF + st.lineF} · Net ${st.netImpact > 0 ? '+' + st.netImpact : st.netImpact}
               </div>
             </div>
           </div>
-          <button type="button" class="bench-sub-btn tap-btn shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl bg-aqua-50 hover:bg-aqua-100 text-aqua-600 border border-aqua-200 text-xs font-extrabold">
-            Sub In
+          <button type="button" class="bench-sub-btn tap-btn shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-extrabold ${btnCls}">
+            ${btnText}
           </button>
         `;
-        card.querySelector('.bench-sub-btn').addEventListener('click', () => openSubModalForBenchPlayer(player.number));
+        card.querySelector('.bench-sub-btn').addEventListener('click', () => {
+          if (replacedSwap) liberoOut(state.activeSet, replacedSwap.startZone);
+          else openSubModalForBenchPlayer(player.number);
+        });
         return card;
       }
 
@@ -2695,8 +3261,16 @@
           btn.innerHTML = `<span>R${r}</span><span class="text-[10px] font-semibold ${active ? 'text-aqua-100' : 'text-slate-400'} tabular-nums">${rotScores[r].ourTotal}-${rotScores[r].oppTotal}</span>`;
           btn.addEventListener('click', () => {
             state.activeRotation = r;
+            const enf = enforceLiberoBackRow(state.activeSet, r);
             saveState();
             renderAll();
+            if (enf.autoOuts.length > 0) {
+              const lo = enf.autoOuts[0];
+              showToast(`R${r} · Libero Auto-Out (Z${lo.liveZone}): #${lo.replaced} back in`);
+            } else if (enf.unpairedWarnings.length > 0) {
+              const w = enf.unpairedWarnings[0];
+              showToast(`R${r} · Libero #${w.libero} moved to Front Row Z${w.liveZone} — tap Z${w.liveZone} to sub`, 'error');
+            }
           });
           bar.appendChild(btn);
         }
@@ -2839,16 +3413,19 @@
             const isZ1 = z === 1;
             const isActiveServer = isZ1 && isUsServing;
             const isZ1Receiving = isZ1 && !isUsServing;
+            const isLibOnCell = Boolean(num && isPlayerLibero(num));
             const cell = document.createElement('button');
             cell.type = 'button';
             cell.className = 'tap-btn rounded-lg px-2 py-1.5 text-center border flex flex-col items-center justify-center min-h-[48px] ' +
               (isActiveServer
                 ? 'bg-amber-100 border-amber-500 ring-1 ring-amber-400 text-amber-950'
-                : isZ1Receiving
-                  ? 'bg-sky-50 border-sky-400 ring-1 ring-sky-200 text-sky-950'
-                  : 'bg-white/95 border-navy-900/20 text-navy-900 hover:bg-ice-50');
+                : isLibOnCell
+                  ? 'bg-violet-100 border-violet-500 ring-1 ring-violet-300 text-violet-950'
+                  : isZ1Receiving
+                    ? 'bg-sky-50 border-sky-400 ring-1 ring-sky-200 text-sky-950'
+                    : 'bg-white/95 border-navy-900/20 text-navy-900 hover:bg-ice-50');
             cell.innerHTML = `
-              <span class="text-[9px] font-extrabold uppercase tracking-wider ${isActiveServer ? 'text-amber-700' : isZ1Receiving ? 'text-sky-700' : 'text-slate-400'}">Z${z}${isActiveServer ? ' · Serving' : isZ1Receiving ? ' · Receiving' : ''}</span>
+              <span class="text-[9px] font-extrabold uppercase tracking-wider ${isActiveServer ? 'text-amber-700' : isLibOnCell ? 'text-violet-700' : isZ1Receiving ? 'text-sky-700' : 'text-slate-400'}">Z${z}${isActiveServer ? ' · Serving' : isZ1Receiving ? ' · Receiving' : ''}${isLibOnCell ? ' · L' : ''}</span>
               <span class="text-xs font-extrabold truncate max-w-full">${escapeHtml(num ? formatPlayerShort(num) : 'Empty')}</span>
             `;
             cell.addEventListener('click', () => openSubModalForLiveZone(z));
@@ -2860,6 +3437,9 @@
         const benchSection = document.getElementById('benchSection');
         const benchGrid = document.getElementById('benchLogGrid');
         const toggleBenchBtn = document.getElementById('toggleFullBenchBtn');
+        const toggleAttBtn = document.getElementById('toggleAttendanceBtn');
+        const attDrawer = document.getElementById('benchAttendanceDrawer');
+        const attList = document.getElementById('benchAttendanceList');
         const emptyNotice = document.getElementById('emptyRosterNotice');
         grid.innerHTML = '';
         benchGrid.innerHTML = '';
@@ -2884,29 +3464,86 @@
           grid.appendChild(buildPlayerCard(player, pStatsMap[player.number] || emptyPlayerStat(player.number, player.name), z, false, isUsServing));
         });
 
+        const offCourtPlayers = state.roster.filter(p => !onCourtSet.has(p.number));
+        const presentBenchPlayers = offCourtPlayers
+          .filter(p => !isPlayerAbsent(p.number))
+          .sort((a, b) => {
+            const aSpec = (a.isLibero || findLiberoSwapByReplaced(state.activeSet, a.number)) ? 0 : 1;
+            const bSpec = (b.isLibero || findLiberoSwapByReplaced(state.activeSet, b.number)) ? 0 : 1;
+            return aSpec - bSpec;
+          });
+        const absentCount = offCourtPlayers.length - presentBenchPlayers.length;
+
+        if (attDrawer && attList) {
+          const showDrawer = Boolean(state.showAttendanceDrawer) && offCourtPlayers.length > 0;
+          attDrawer.classList.toggle('hidden', !showDrawer);
+          if (showDrawer) {
+            attList.innerHTML = '';
+            offCourtPlayers.forEach(p => {
+              const isOut = isPlayerAbsent(p.number);
+              const isLib = Boolean(p.isLibero);
+              const wrap = document.createElement('div');
+              wrap.className = 'inline-flex items-center rounded-xl border overflow-hidden ' +
+                (isOut ? 'bg-slate-50 border-dashed border-slate-300 opacity-70' : 'bg-white border-aqua-300 shadow-sm');
+
+              const attBtn = document.createElement('button');
+              attBtn.type = 'button';
+              attBtn.className = 'tap-btn px-2.5 py-1.5 text-xs font-bold flex items-center gap-1.5 ' +
+                (isOut ? 'text-slate-500 line-through' : 'text-navy-900');
+              attBtn.innerHTML = `<span>${escapeHtml(formatPlayerShort(p.number))}</span><span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${isOut ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-800'}">${isOut ? 'Out' : 'Here'}</span>`;
+              attBtn.addEventListener('click', () => togglePlayerAbsent(p.number));
+
+              const libBtn = document.createElement('button');
+              libBtn.type = 'button';
+              libBtn.title = isLib ? 'Unmark as Libero' : 'Mark as Back-Row Libero';
+              libBtn.className = 'tap-btn px-2 py-1.5 text-[10px] font-extrabold border-l ' +
+                (isLib ? 'bg-violet-600 text-white border-violet-600' : 'bg-slate-50 hover:bg-violet-50 text-slate-500 hover:text-violet-700 border-slate-200');
+              libBtn.textContent = 'L';
+              libBtn.addEventListener('click', () => togglePlayerLibero(p.number));
+
+              wrap.appendChild(attBtn);
+              wrap.appendChild(libBtn);
+              attList.appendChild(wrap);
+            });
+          }
+        }
+        if (toggleAttBtn) {
+          toggleAttBtn.classList.toggle('hidden', offCourtPlayers.length === 0);
+          toggleAttBtn.textContent = state.showAttendanceDrawer
+            ? 'Done'
+            : (absentCount > 0 ? `Bench (${presentBenchPlayers.length}/${offCourtPlayers.length})` : 'Game-Day Bench');
+        }
+
         const onCourtHdr = document.getElementById('onCourtHeaderTitle');
         if (onCourtSet.size === 0) {
           onCourtHdr.textContent = 'On Court (No starting 6 assigned yet - tap any zone above to assign)';
-          document.getElementById('benchCountHeader').textContent = `Full Roster - Ready to Log (${state.roster.length})`;
+          document.getElementById('benchCountHeader').textContent = absentCount > 0
+            ? `Active Roster (${presentBenchPlayers.length} here · ${absentCount} out)`
+            : `Full Roster - Ready to Log (${presentBenchPlayers.length})`;
           if (toggleBenchBtn) toggleBenchBtn.classList.add('hidden');
           benchSection.classList.remove('hidden');
-          state.roster.forEach(player => {
+          presentBenchPlayers.forEach(player => {
             benchGrid.appendChild(buildPlayerCard(player, pStatsMap[player.number] || emptyPlayerStat(player.number, player.name), null, true));
           });
         } else {
           onCourtHdr.textContent = `On Court (Active Rotation · ${onCourtSet.size}/6 assigned)`;
-          const benchPlayers = state.roster.filter(p => !onCourtSet.has(p.number));
-          if (benchPlayers.length > 0) {
+          if (offCourtPlayers.length > 0) {
             benchSection.classList.remove('hidden');
-            document.getElementById('benchCountHeader').textContent = `Bench / Off Court (${benchPlayers.length})`;
+            document.getElementById('benchCountHeader').textContent = absentCount > 0
+              ? `Bench (${presentBenchPlayers.length} here · ${absentCount} out)`
+              : `Bench / Off Court (${presentBenchPlayers.length})`;
             if (toggleBenchBtn) {
-              toggleBenchBtn.classList.remove('hidden');
+              toggleBenchBtn.classList.toggle('hidden', presentBenchPlayers.length === 0);
               toggleBenchBtn.textContent = state.showFullBenchCards ? 'Compact Bench' : 'Show Full Cards';
             }
-            benchPlayers.forEach(player => {
-              const st = pStatsMap[player.number] || emptyPlayerStat(player.number, player.name);
-              benchGrid.appendChild(state.showFullBenchCards ? buildPlayerCard(player, st, null, true) : buildCompactBenchCard(player, st));
-            });
+            if (presentBenchPlayers.length === 0) {
+              benchGrid.innerHTML = '<div class="col-span-full text-xs text-slate-400 bg-white border border-dashed border-slate-200 rounded-2xl px-3 py-2.5 text-center">All off-court roster players are marked <strong>Out</strong> for this game. Tap <strong>Bench</strong> above to check someone in.</div>';
+            } else {
+              presentBenchPlayers.forEach(player => {
+                const st = pStatsMap[player.number] || emptyPlayerStat(player.number, player.name);
+                benchGrid.appendChild(state.showFullBenchCards ? buildPlayerCard(player, st, null, true) : buildCompactBenchCard(player, st));
+              });
+            }
           } else {
             benchSection.classList.add('hidden');
           }
@@ -2941,23 +3578,28 @@
           const assignedNum = activeCourt[liveZone] || '';
           if (assignedNum) onCourtSet.add(assignedNum);
           const isZ1 = liveZone === 1;
+          const isFrontRow = FRONT_ROW_ZONES.has(liveZone);
           const isActiveServer = isZ1 && isUsServing;
           const isZ1Receiving = isZ1 && !isUsServing;
+          const isLibOnTile = Boolean(assignedNum && isPlayerLibero(assignedNum));
+          const activeSwap = getLiberoSwapForStartZone(state.activeSet, startZone);
           const meta = ZONE_META[liveZone];
 
           const tile = document.createElement('div');
           tile.className = 'rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between gap-2 min-h-[120px] sm:min-h-[136px] shadow-sm border-2 transition ' +
             (isActiveServer
               ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-300/60'
-              : isZ1Receiving
-                ? 'bg-sky-50 border-sky-400 ring-2 ring-sky-200/70'
-                : 'bg-white/95 border-navy-900/20');
+              : isLibOnTile
+                ? 'bg-violet-50 border-violet-500 ring-2 ring-violet-200'
+                : isZ1Receiving
+                  ? 'bg-sky-50 border-sky-400 ring-2 ring-sky-200/70'
+                  : 'bg-white/95 border-navy-900/20');
 
           const top = document.createElement('div');
           top.className = 'flex items-center justify-between gap-1';
           top.innerHTML = `
-            <span class="inline-flex items-center gap-1 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full ${isActiveServer ? 'bg-amber-500 text-white' : isZ1Receiving ? 'bg-sky-600 text-white' : 'bg-navy-900 text-white'}">Z${liveZone}</span>
-            <span class="text-[10px] font-bold ${isActiveServer ? 'text-amber-800' : isZ1Receiving ? 'text-sky-800' : 'text-slate-500'} truncate">${isActiveServer ? 'Serving · RB' : isZ1Receiving ? 'Receiving · RB' : meta.short}</span>
+            <span class="inline-flex items-center gap-1 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full ${isActiveServer ? 'bg-amber-500 text-white' : isLibOnTile ? 'bg-violet-600 text-white' : isZ1Receiving ? 'bg-sky-600 text-white' : 'bg-navy-900 text-white'}">Z${liveZone}${isLibOnTile ? ' · L' : ''}</span>
+            <span class="text-[10px] font-bold ${isActiveServer ? 'text-amber-800' : isLibOnTile ? 'text-violet-800' : isZ1Receiving ? 'text-sky-800' : 'text-slate-500'} truncate">${isActiveServer ? 'Serving · RB' : isZ1Receiving ? 'Receiving · RB' : meta.short}</span>
           `;
 
           const mid = document.createElement('div');
@@ -2966,6 +3608,7 @@
           mid.innerHTML = `
             <div class="text-xl sm:text-2xl font-extrabold text-navy-900 leading-none tabular-nums">${assignedNum ? '#' + escapeHtml(assignedNum) : '—'}</div>
             <div class="text-[11px] sm:text-xs font-semibold text-slate-600 truncate mt-1">${assignedNum ? escapeHtml(playerName || 'Unnamed') : 'Unassigned'}</div>
+            ${activeSwap ? `<div class="text-[9px] font-bold text-violet-700 truncate mt-0.5">Libero for #${escapeHtml(activeSwap.replaced)}</div>` : ''}
           `;
 
           const sel = document.createElement('select');
@@ -2977,8 +3620,15 @@
           state.roster.forEach(p => {
             const opt = document.createElement('option');
             opt.value = p.number;
-            opt.textContent = formatPlayerShort(p.number);
-            if (String(p.number) === String(assignedNum)) opt.selected = true;
+            const isAssignedHere = String(p.number) === String(assignedNum);
+            const isLib = Boolean(p.isLibero);
+            const isOut = isPlayerAbsent(p.number);
+            let lbl = formatPlayerShort(p.number);
+            if (isLib) lbl += isFrontRow ? ' (L · Back Row Only)' : ' (L)';
+            if (isOut && !isAssignedHere) lbl += ' [Out]';
+            opt.textContent = lbl;
+            if (isLib && isFrontRow && !isAssignedHere) opt.disabled = true;
+            if (isAssignedHere) opt.selected = true;
             sel.appendChild(opt);
           });
           sel.addEventListener('change', () => assignPlayerToStartZone(state.activeSet, startZone, sel.value));
@@ -2990,19 +3640,92 @@
         });
 
         const bench = state.roster.filter(p => !onCourtSet.has(p.number));
-        document.getElementById('courtBenchTitle').textContent = `Available Bench / Libero Players (${bench.length})`;
+        const presentBenchCount = bench.filter(p => !isPlayerAbsent(p.number)).length;
+        const absentBenchCount = bench.length - presentBenchCount;
+        document.getElementById('courtBenchTitle').textContent = absentBenchCount > 0
+          ? `Game-Day Bench & Libero (${presentBenchCount} here · ${absentBenchCount} out)`
+          : `Game-Day Bench & Libero (${bench.length} here)`;
         const chipsWrap = document.getElementById('courtBenchChips');
         chipsWrap.innerHTML = '';
         if (bench.length === 0) {
-          chipsWrap.innerHTML = '<span class="text-xs text-slate-400">All roster players are currently on court.</span>';
+          chipsWrap.innerHTML = '<span class="text-xs text-slate-400 col-span-full">All roster players are currently on court.</span>';
         } else {
-          bench.forEach(p => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'tap-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-aqua-50 border border-slate-200 hover:border-aqua-400 text-xs font-bold text-navy-900';
-            btn.innerHTML = `<span>${escapeHtml(formatPlayerShort(p.number))}</span><span class="text-[10px] font-semibold text-aqua-600">Sub In</span>`;
-            btn.addEventListener('click', () => openSubModalForBenchPlayer(p.number));
-            chipsWrap.appendChild(btn);
+          const sortedBench = bench.slice().sort((a, b) => {
+            const aOut = isPlayerAbsent(a.number) ? 1 : 0;
+            const bOut = isPlayerAbsent(b.number) ? 1 : 0;
+            if (aOut !== bOut) return aOut - bOut;
+            const aLib = a.isLibero ? 0 : 1;
+            const bLib = b.isLibero ? 0 : 1;
+            return aLib - bLib;
+          });
+          sortedBench.forEach(p => {
+            const isOut = isPlayerAbsent(p.number);
+            const isLib = Boolean(p.isLibero);
+            const replacedSwap = findLiberoSwapByReplaced(state.activeSet, p.number);
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border transition ' +
+              (isOut
+                ? 'bg-slate-50 border-dashed border-slate-300 opacity-70'
+                : isLib || replacedSwap
+                  ? 'bg-violet-50/50 border-violet-300'
+                  : 'bg-slate-50 border-slate-200');
+
+            const leftInfo = document.createElement('div');
+            leftInfo.className = 'flex items-center gap-2 min-w-0';
+            leftInfo.innerHTML = `
+              <span class="w-7 h-7 rounded-lg ${isOut ? 'bg-slate-400' : isLib ? 'bg-violet-600' : 'bg-navy-900'} text-white font-extrabold text-[11px] flex items-center justify-center shrink-0 tabular-nums">#${escapeHtml(p.number)}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold ${isOut ? 'text-slate-500 line-through' : 'text-navy-900'} truncate">${escapeHtml(p.name || `Player ${p.number}`)}</div>
+                ${replacedSwap ? `<div class="text-[9px] font-bold text-violet-700">Out for L (#${escapeHtml(replacedSwap.libero)})</div>` : isLib ? '<div class="text-[9px] font-bold text-violet-700">Libero · Back Row Only</div>' : ''}
+              </div>
+            `;
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-1 shrink-0';
+
+            const attBtn = document.createElement('button');
+            attBtn.type = 'button';
+            attBtn.className = 'tap-btn px-2 py-1 rounded-lg text-[10px] font-extrabold border ' +
+              (isOut
+                ? 'bg-slate-200 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 border-slate-300'
+                : 'bg-emerald-100 hover:bg-slate-200 text-emerald-800 border-emerald-200');
+            attBtn.textContent = isOut ? 'Out' : 'Here';
+            attBtn.title = isOut ? 'Mark player as on the bench for this game' : 'Mark player as Out / not at this game';
+            attBtn.addEventListener('click', () => togglePlayerAbsent(p.number));
+
+            const libBtn = document.createElement('button');
+            libBtn.type = 'button';
+            libBtn.className = 'tap-btn w-7 py-1 rounded-lg text-[10px] font-extrabold border text-center ' +
+              (isLib
+                ? 'bg-violet-600 text-white border-violet-600'
+                : 'bg-white hover:bg-violet-50 text-slate-500 hover:text-violet-700 border-slate-300');
+            libBtn.textContent = 'L';
+            libBtn.title = isLib ? 'Unmark as Libero' : 'Mark as Libero (Back Row only)';
+            libBtn.addEventListener('click', () => togglePlayerLibero(p.number));
+
+            actions.appendChild(attBtn);
+            actions.appendChild(libBtn);
+
+            if (!isOut) {
+              const subBtn = document.createElement('button');
+              subBtn.type = 'button';
+              subBtn.className = 'tap-btn px-2 py-1 rounded-lg text-[10px] font-extrabold border ' +
+                (replacedSwap
+                  ? 'bg-violet-100 hover:bg-violet-200 text-violet-900 border-violet-300'
+                  : isLib
+                    ? 'bg-violet-600 hover:bg-violet-700 text-white border-violet-600'
+                    : 'bg-aqua-50 hover:bg-aqua-100 text-aqua-700 border-aqua-200');
+              subBtn.textContent = replacedSwap ? 'Back In' : isLib ? 'Lib In' : 'Sub In';
+              subBtn.addEventListener('click', () => {
+                if (replacedSwap) liberoOut(state.activeSet, replacedSwap.startZone);
+                else openSubModalForBenchPlayer(p.number);
+              });
+              actions.appendChild(subBtn);
+            }
+
+            row.appendChild(leftInfo);
+            row.appendChild(actions);
+            chipsWrap.appendChild(row);
           });
         }
       }
@@ -3623,7 +4346,19 @@
             const oldNum = p.number;
             p.number = newNum;
             state.events.forEach(ev => { if (ev.player === oldNum) ev.player = newNum; });
-            for (let s = 1; s <= MAX_SETS; s++) for (let z = 1; z <= 6; z++) if (state.lineups[s][z] === oldNum) state.lineups[s][z] = newNum;
+            for (let s = 1; s <= MAX_SETS; s++) {
+              for (let z = 1; z <= 6; z++) {
+                if (state.lineups[s][z] === oldNum) state.lineups[s][z] = newNum;
+                const sw = state.liberoSwaps && state.liberoSwaps[s] && state.liberoSwaps[s][z];
+                if (sw) {
+                  if (sw.libero === oldNum) sw.libero = newNum;
+                  if (sw.replaced === oldNum) sw.replaced = newNum;
+                }
+              }
+            }
+            if (Array.isArray(state.absentPlayers)) {
+              state.absentPlayers = state.absentPlayers.map(n => n === oldNum ? newNum : n);
+            }
             saveState(); renderAll();
           });
 
@@ -3639,6 +4374,16 @@
             saveState(); renderAll();
           });
 
+          const libBtn = document.createElement('button');
+          libBtn.type = 'button';
+          libBtn.title = p.isLibero ? 'Unmark as Libero' : 'Mark as Libero (Back Row only)';
+          libBtn.className = 'tap-btn w-8 h-8 rounded-lg text-xs font-extrabold border shrink-0 flex items-center justify-center ' +
+            (p.isLibero
+              ? 'bg-violet-600 text-white border-violet-600'
+              : 'bg-white hover:bg-violet-50 text-slate-400 hover:text-violet-700 border-slate-300');
+          libBtn.textContent = 'L';
+          libBtn.addEventListener('click', () => togglePlayerLibero(p.number));
+
           const rmBtn = document.createElement('button');
           rmBtn.type = 'button';
           rmBtn.className = 'tap-btn text-rose-500 hover:bg-rose-100 rounded-lg w-8 h-8 flex items-center justify-center font-bold text-base shrink-0';
@@ -3646,7 +4391,16 @@
           rmBtn.addEventListener('click', () => {
             const removeFn = () => {
               state.roster.splice(idx, 1);
-              for (let s = 1; s <= MAX_SETS; s++) for (let z = 1; z <= 6; z++) if (state.lineups[s][z] === p.number) state.lineups[s][z] = '';
+              for (let s = 1; s <= MAX_SETS; s++) {
+                for (let z = 1; z <= 6; z++) {
+                  if (state.lineups[s][z] === p.number) state.lineups[s][z] = '';
+                  const sw = state.liberoSwaps && state.liberoSwaps[s] && state.liberoSwaps[s][z];
+                  if (sw && (sw.libero === p.number || sw.replaced === p.number)) delete state.liberoSwaps[s][z];
+                }
+              }
+              if (Array.isArray(state.absentPlayers)) {
+                state.absentPlayers = state.absentPlayers.filter(n => n !== p.number);
+              }
               saveState(); renderAll(); showToast(`Removed #${p.number}`);
             };
             if (state.events.some(e => e.player === p.number)) {
@@ -3656,6 +4410,7 @@
 
           item.appendChild(numInput);
           item.appendChild(nameInput);
+          item.appendChild(libBtn);
           item.appendChild(rmBtn);
           list.appendChild(item);
         });
@@ -3696,24 +4451,35 @@
 
       function rotateNext() {
         state.activeRotation = state.activeRotation >= 6 ? 1 : state.activeRotation + 1;
+        const enf = enforceLiberoBackRow(state.activeSet, state.activeRotation);
         saveState(); renderAll();
         const srv = getActiveCourtMap(state.activeSet, state.activeRotation)[1];
         const isUsServing = getCurrentServeSide(state.activeSet) === 'us';
         const suffix = srv ? (isUsServing ? ' · Server: ' + formatPlayerShort(srv) : ' · Receiving (Z1: ' + formatPlayerShort(srv) + ')') : '';
-        showToast(`Rotation ${state.activeRotation}${suffix}`);
+        const libNote = enf.autoOuts.length > 0
+          ? ` · Libero Auto-Out (Z${enf.autoOuts[0].liveZone}): #${enf.autoOuts[0].replaced} in`
+          : (enf.unpairedWarnings.length > 0 ? ` · Libero #${enf.unpairedWarnings[0].libero} in Front Row Z${enf.unpairedWarnings[0].liveZone}!` : '');
+        showToast(`Rotation ${state.activeRotation}${suffix}${libNote}`, enf.unpairedWarnings.length > 0 ? 'error' : undefined);
       }
       document.getElementById('nextRotationBtn').addEventListener('click', rotateNext);
       document.getElementById('courtRotateBtn').addEventListener('click', rotateNext);
       document.getElementById('logServeToggleBtn').addEventListener('click', toggleServeSideForActiveSet);
       document.getElementById('courtResetR1Btn').addEventListener('click', () => {
-        state.activeRotation = 1; saveState(); renderAll(); showToast('Showing R1 (Starting lineup)');
+        state.activeRotation = 1;
+        const enf = enforceLiberoBackRow(state.activeSet, 1);
+        saveState(); renderAll();
+        const libNote = enf.autoOuts.length > 0 ? ` · Libero Auto-Out (Z${enf.autoOuts[0].liveZone}): #${enf.autoOuts[0].replaced} in` : '';
+        showToast(`Showing R1 (Starting lineup)${libNote}`);
       });
       document.getElementById('courtClearBtn').addEventListener('click', () => {
         state.lineups[state.activeSet] = { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' };
+        if (state.liberoSwaps) state.liberoSwaps[state.activeSet] = {};
         saveState(); renderAll(); showToast(`Cleared Set ${state.activeSet} starting lineup`);
       });
       document.getElementById('copySet1LineupBtn').addEventListener('click', () => {
         state.lineups[state.activeSet] = Object.assign({}, state.lineups[1]);
+        if (!state.liberoSwaps) state.liberoSwaps = defaultLiberoSwaps();
+        state.liberoSwaps[state.activeSet] = JSON.parse(JSON.stringify(state.liberoSwaps[1] || {}));
         saveState(); renderAll(); showToast(`Copied Set 1 lineup into Set ${state.activeSet}`, 'success');
       });
       document.getElementById('toggleMiniCourtBtn').addEventListener('click', () => {
@@ -3722,6 +4488,13 @@
       document.getElementById('toggleFullBenchBtn').addEventListener('click', () => {
         state.showFullBenchCards = !state.showFullBenchCards; saveState(); renderLogTab();
       });
+      document.getElementById('toggleAttendanceBtn').addEventListener('click', () => {
+        state.showAttendanceDrawer = !state.showAttendanceDrawer; saveState(); renderLogTab();
+      });
+      document.getElementById('logMarkAllHereBtn').addEventListener('click', markAllPlayersPresent);
+      document.getElementById('logMarkOffCourtOutBtn').addEventListener('click', markOffCourtPlayersOut);
+      document.getElementById('courtMarkAllHereBtn').addEventListener('click', markAllPlayersPresent);
+      document.getElementById('courtMarkOffCourtOutBtn').addEventListener('click', markOffCourtPlayersOut);
       document.getElementById('undoBtn').addEventListener('click', undoLast);
       document.getElementById('toastUndoBtn').addEventListener('click', () => {
         undoLast();
@@ -3817,6 +4590,8 @@
         state.officialScore = null;
         state.activeSet = 1;
         state.activeRotation = 1;
+        state.absentPlayers = [];
+        state.liberoSwaps = defaultLiberoSwaps();
         state.setServeStart = { 1: 'us', 2: 'us', 3: 'us' };
         state.serveOverride = { 1: null, 2: null, 3: null };
         state.events = [];
@@ -3834,7 +4609,7 @@
         const num = numEl.value.trim();
         if (!num) { showToast('Enter a jersey number', 'error'); numEl.focus(); return; }
         if (state.roster.some(p => p.number === num)) { showToast(`Jersey #${num} already exists`, 'error'); return; }
-        state.roster.push({ id: makeId(), number: num, name: nameEl.value.trim() });
+        state.roster.push({ id: makeId(), number: num, name: nameEl.value.trim(), isLibero: false });
         numEl.value = ''; nameEl.value = '';
         saveState(); renderAll(); showToast(`Added ${formatPlayerShort(num)}`, 'success');
       });
@@ -3846,7 +4621,7 @@
         parsed.forEach(item => {
           const ex = state.roster.find(p => String(p.number) === String(item.number));
           if (ex) { if (item.name) ex.name = item.name; updated++; }
-          else { state.roster.push({ id: makeId(), number: item.number, name: item.name }); added++; }
+          else { state.roster.push({ id: makeId(), number: item.number, name: item.name, isLibero: false }); added++; }
         });
         document.getElementById('bulkRosterInput').value = '';
         saveState(); renderAll(); showToast(`Updated (${added} added, ${updated} updated)`, 'success');
@@ -3857,8 +4632,10 @@
         if (!parsed.length) { showToast('No valid lines found', 'error'); return; }
         openConfirm('Replace Entire Roster?', `Replace current roster with ${parsed.length} players?`, () => {
           const seen = new Set(), unique = [];
-          parsed.forEach(item => { if (!seen.has(item.number)) { seen.add(item.number); unique.push({ id: makeId(), number: item.number, name: item.name }); } });
+          parsed.forEach(item => { if (!seen.has(item.number)) { seen.add(item.number); unique.push({ id: makeId(), number: item.number, name: item.name, isLibero: false }); } });
           state.roster = unique;
+          state.absentPlayers = [];
+          state.liberoSwaps = defaultLiberoSwaps();
           const first6 = {};
           for (let z = 1; z <= 6; z++) first6[z] = unique[z - 1] ? unique[z - 1].number : '';
           state.lineups = { 1: Object.assign({}, first6), 2: Object.assign({}, first6), 3: Object.assign({}, first6) };
