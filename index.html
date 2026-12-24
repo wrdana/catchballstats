@@ -137,6 +137,9 @@
           <span id="logSubsBadge" class="inline-flex items-center gap-1 text-xs font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-lg tabular-nums">
             Subs: 0
           </span>
+          <button type="button" id="logClearSetBtn" disabled title="Clear all logged stats for the active set only" class="tap-btn min-h-[34px] inline-flex items-center gap-1 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed border border-rose-200 px-2.5 py-1.5 rounded-lg whitespace-nowrap">
+            <span id="logClearSetLabel">Clear S1</span>
+          </button>
           <button type="button" id="logSyncNowBtn" title="Sync active match to Google Sheet" class="tap-btn ml-auto min-h-[34px] inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-2.5 py-1.5 rounded-lg whitespace-nowrap">
             <span id="logSyncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
             <span id="logSyncLabel">Sheet: Off</span>
@@ -368,10 +371,11 @@
 
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto">
-          <table class="w-full text-xs sm:text-sm border-collapse min-w-[980px]">
+          <table class="w-full text-xs sm:text-sm border-collapse min-w-[1120px]">
             <thead>
               <tr>
-                <th rowspan="2" class="py-2.5 px-3 bg-ice-50 text-navy-900 font-bold border-b border-r border-slate-200 text-center w-16">Rot</th>
+                <th rowspan="2" class="py-2.5 px-3 bg-ice-50 text-navy-900 font-bold border-b border-r border-slate-200 text-center w-14">Rot</th>
+                <th rowspan="2" class="py-2.5 px-2.5 bg-ice-50 text-navy-900 font-bold border-b border-r border-slate-200 text-left min-w-[155px]" title="Front-row players on the offense line (Z4 · Z3 · Z2)">Offense Line (Z4·Z3·Z2)</th>
                 <th colspan="5" class="py-2 px-3 bg-slate-600 text-white font-bold text-center border-b border-r border-slate-500">Our Points</th>
                 <th colspan="6" class="py-2 px-3 bg-aqua-100 text-navy-900 font-bold text-center border-b border-r border-aqua-200">Opponent Points</th>
                 <th colspan="2" class="py-2 px-3 bg-sky-100 text-navy-900 font-bold text-center border-b border-r border-sky-200">Attack Split</th>
@@ -418,7 +422,13 @@
           <span class="text-xs font-extrabold uppercase tracking-wider text-navy-900">Review Scope:</span>
           <select id="trendsScopeSelect" class="text-xs font-bold bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aqua-500"></select>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="shareInsightsBtn" class="tap-btn px-3.5 py-2 rounded-xl bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm" title="Share or copy coaching insights including each rotation's front-row offense line">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
+            </svg>
+            <span>Share Insights</span>
+          </button>
           <button type="button" id="huddleToggleBtn" class="tap-btn px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1.5">
             <span id="huddleToggleLabel">Present / Huddle View</span>
           </button>
@@ -2564,12 +2574,100 @@
       }
 
 
+      // ---------- Front-Row Offense Line Helpers ----------
+      function getFrontRowPlayersFromLineups(lineupsObj, setNum, rotation) {
+        if (!lineupsObj) return [];
+        const cm = getActiveCourtMapFromLineups(lineupsObj, Number(setNum) || 1, Number(rotation) || 1);
+        return [cm[4], cm[3], cm[2]].filter(Boolean);
+      }
+
+      function getFrontRowForEvent(ev) {
+        if (!ev) return [];
+        try {
+          const evLineups = getLineupsForEvent(ev);
+          return getFrontRowPlayersFromLineups(evLineups, Number(ev.set) || 1, Number(ev.rotation) || 1);
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function formatOffenseLine(nums) {
+        if (!Array.isArray(nums) || nums.length === 0) return '';
+        return nums.map(n => formatPlayerShort(n)).join(', ');
+      }
+
+      function hasPopulatedLineup(lineupsObj) {
+        if (!lineupsObj) return false;
+        for (let s = 1; s <= MAX_SETS; s++) {
+          const l = lineupsObj[s];
+          if (l && Object.values(l).some(v => Boolean(v))) return true;
+        }
+        return false;
+      }
+
+      function getLineupsForScope(scope) {
+        if (!scope || scope === 'current') return state.lineups;
+        if (scope === 'season') {
+          if (hasPopulatedLineup(state.lineups)) return state.lineups;
+          for (let i = state.seasonArchive.length - 1; i >= 0; i--) {
+            if (hasPopulatedLineup(state.seasonArchive[i].lineups)) return state.seasonArchive[i].lineups;
+          }
+          return state.lineups;
+        }
+        const m = state.seasonArchive.find(x => x.id === scope);
+        return (m && m.lineups) ? m.lineups : state.lineups;
+      }
+
+      function getOffenseLineForRotation(scope, setVal, rotation, events) {
+        const rot = Math.min(6, Math.max(1, Number(rotation) || 1));
+        const lineups = getLineupsForScope(scope);
+        let players = [];
+        if (setVal && setVal !== 'all') {
+          players = getFrontRowPlayersFromLineups(lineups, Number(setVal), rot);
+        } else {
+          // Pick the set with the most events in this rotation, falling back to first populated set
+          const setCounts = { 1: 0, 2: 0, 3: 0 };
+          (events || []).forEach(ev => {
+            if (Number(ev.rotation) === rot && setCounts[Number(ev.set)] != null) {
+              setCounts[Number(ev.set)] += 1;
+            }
+          });
+          const orderedSets = [1, 2, 3].sort((a, b) => setCounts[b] - setCounts[a]);
+          for (let i = 0; i < orderedSets.length; i++) {
+            const candidate = getFrontRowPlayersFromLineups(lineups, orderedSets[i], rot);
+            if (candidate.length > 0) {
+              players = candidate;
+              break;
+            }
+          }
+        }
+        if (players.length > 0) {
+          return { players, label: formatOffenseLine(players), source: 'lineup' };
+        }
+        // Fallback when no starting lineup was saved: highlight active attackers/blockers in that rotation
+        const counts = {};
+        (events || []).forEach(ev => {
+          if (Number(ev.rotation) !== rot) return;
+          if (ev.player === 'Team' || !ev.player) return;
+          if (ev.statType === 'Attack' || ev.statType === 'Block') {
+            counts[ev.player] = (counts[ev.player] || 0) + 1;
+          }
+        });
+        const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 3);
+        if (top.length > 0) {
+          return { players: top, label: formatOffenseLine(top), source: 'activity' };
+        }
+        return { players: [], label: '', source: 'none' };
+      }
+
       function computeServeStreaks(events) {
         const bestRunByPlayer = {};
         const bestServeRunByRot = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
         const worstReceiveRunByRot = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-        let bestOverall = { player: '', name: '', run: 0, rot: 0 };
-        let worstReceiveOverall = { rot: 0, set: 0, run: 0 };
+        const bestServeFrontRowByRot = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+        const worstReceiveFrontRowByRot = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+        let bestOverall = { player: '', name: '', run: 0, rot: 0, set: 1, frontRow: [] };
+        let worstReceiveOverall = { rot: 0, set: 0, run: 0, frontRow: [] };
         let currentSide = 'us';
         let currentServeRun = 0;
         let currentReceiveStuck = 0;
@@ -2634,6 +2732,7 @@
               currentReceiveStuck = 0;
               if (currentServeRun > bestServeRunByRot[rot]) {
                 bestServeRunByRot[rot] = currentServeRun;
+                bestServeFrontRowByRot[rot] = getFrontRowForEvent(ev);
               }
               const creditSrv = srvNum || currentServer;
               if (creditSrv) {
@@ -2645,7 +2744,9 @@
                     player: creditSrv,
                     name: (typeof getPlayerName === 'function' ? getPlayerName(creditSrv) : '') || (ev.player === creditSrv ? ev.playerName : '') || '',
                     run: currentServeRun,
-                    rot
+                    rot,
+                    set: Number(ev.set) || 1,
+                    frontRow: getFrontRowForEvent(ev)
                   };
                 }
               }
@@ -2664,12 +2765,14 @@
               currentServer = '';
               if (currentReceiveStuck > worstReceiveRunByRot[rot]) {
                 worstReceiveRunByRot[rot] = currentReceiveStuck;
+                worstReceiveFrontRowByRot[rot] = getFrontRowForEvent(ev);
               }
               if (currentReceiveStuck > worstReceiveOverall.run) {
                 worstReceiveOverall = {
                   rot,
                   set: Number(ev.set) || 1,
-                  run: currentReceiveStuck
+                  run: currentReceiveStuck,
+                  frontRow: getFrontRowForEvent(ev)
                 };
               }
             } else {
@@ -2693,6 +2796,8 @@
           bestRunByPlayer,
           bestServeRunByRot,
           worstReceiveRunByRot,
+          bestServeFrontRowByRot,
+          worstReceiveFrontRowByRot,
           bestOverall,
           worstReceiveOverall
         };
@@ -2780,7 +2885,8 @@
             rotation: r, attackPts: 0, blockPts: 0, aces: 0, oppErr: 0, ourTotal: 0,
             ptConceded: 0, unfErr: 0, badServe: 0, badPass: 0, noCoverage: 0, oppTotal: 0,
             centerS: 0, centerF: 0, lineS: 0, lineF: 0,
-            bestServeRun: 0, worstReceiveRun: 0
+            bestServeRun: 0, worstReceiveRun: 0,
+            bestServeFrontRow: [], worstReceiveFrontRow: []
           };
         }
 
@@ -2811,6 +2917,8 @@
           rows[r].oppTotal = rows[r].ptConceded + rows[r].unfErr + rows[r].badServe + rows[r].badPass + rows[r].noCoverage;
           rows[r].bestServeRun = streaks.bestServeRunByRot[r] || 0;
           rows[r].worstReceiveRun = streaks.worstReceiveRunByRot[r] || 0;
+          rows[r].bestServeFrontRow = streaks.bestServeFrontRowByRot[r] || [];
+          rows[r].worstReceiveFrontRow = streaks.worstReceiveFrontRowByRot[r] || [];
         }
         return rows;
       }
@@ -2926,14 +3034,15 @@
         return { headers, rows };
       }
 
-      function buildRotationExport(events) {
-        const headers = ['Rotation', 'Attack Pts', 'Block Pts', 'Aces', 'Opponent Error', 'Total Our Pts', 'Point Conceded', 'Unf. Err', 'Bad Serve', 'Bad Pass', 'No Coverage', 'Total Opp Pts', 'Center %', 'Line %', 'Best Serve Run', 'Worst Rec Stuck'];
+      function buildRotationExport(events, scope, setVal) {
+        const headers = ['Rotation', 'Offense Line (Z4/Z3/Z2)', 'Attack Pts', 'Block Pts', 'Aces', 'Opponent Error', 'Total Our Pts', 'Point Conceded', 'Unf. Err', 'Bad Serve', 'Bad Pass', 'No Coverage', 'Total Opp Pts', 'Center %', 'Line %', 'Best Serve Run', 'Worst Rec Stuck'];
         const rotMap = computeRotationStats(events);
         const rows = [];
         for (let r = 1; r <= 6; r++) {
           const x = rotMap[r];
+          const off = getOffenseLineForRotation(scope || 'current', setVal || 'all', r, events);
           rows.push([
-            r, x.attackPts, x.blockPts, x.aces, x.oppErr, x.ourTotal, x.ptConceded, x.unfErr, x.badServe, x.badPass, x.noCoverage, x.oppTotal,
+            r, off.label || '', x.attackPts, x.blockPts, x.aces, x.oppErr, x.ourTotal, x.ptConceded, x.unfErr, x.badServe, x.badPass, x.noCoverage, x.oppTotal,
             pct(x.centerS, x.centerS + x.centerF), pct(x.lineS, x.lineS + x.lineF),
             x.bestServeRun || 0, x.worstReceiveRun || 0
           ]);
@@ -3399,6 +3508,10 @@
         const subCount = setEvsForBadges.filter(e => e.statType === 'Substitution').length;
         const subBadge = document.getElementById('logSubsBadge');
         if (subBadge) subBadge.textContent = `Subs: ${subCount}`;
+        const clearSetBtn = document.getElementById('logClearSetBtn');
+        const clearSetLbl = document.getElementById('logClearSetLabel');
+        if (clearSetLbl) clearSetLbl.textContent = `Clear S${state.activeSet}`;
+        if (clearSetBtn) clearSetBtn.disabled = setEvsForBadges.length === 0;
 
         const miniWrap = document.getElementById('miniCourtWrap');
         const toggleBtn = document.getElementById('toggleMiniCourtBtn');
@@ -3873,6 +3986,8 @@
         const barsWrap = document.getElementById('rotDiffBars');
         barsWrap.innerHTML = '';
 
+        const scopeVal = scopeSel.value || 'current';
+        const setVal = setSel.value || 'all';
         for (let r = 1; r <= 6; r++) {
           const x = rotMap[r];
           tAtk += x.attackPts; tBlk += x.blockPts; tAce += x.aces; tOppErr += x.oppErr; tOur += x.ourTotal;
@@ -3881,11 +3996,17 @@
           if ((x.bestServeRun || 0) > tBestSrv) tBestSrv = x.bestServeRun || 0;
           if ((x.worstReceiveRun || 0) > tWorstRec) tWorstRec = x.worstReceiveRun || 0;
 
+          const offLine = getOffenseLineForRotation(scopeVal, setVal, r, events);
+          const offText = offLine.label
+            ? `<span class="text-[11px] font-semibold text-navy-900">${escapeHtml(offLine.label)}</span>${offLine.source === 'activity' ? '<span class="block text-[9px] text-slate-400">active offense</span>' : ''}`
+            : '<span class="text-[11px] text-slate-400">—</span>';
+
           const isCurrent = r === Number(state.activeRotation);
           const tr = document.createElement('tr');
           tr.className = isCurrent ? 'bg-aqua-50/70' : (r % 2 === 0 ? 'bg-slate-50/60' : 'bg-white');
           tr.innerHTML = `
             <td class="py-2.5 px-3 text-center font-extrabold text-navy-900 border-r border-slate-200">${r}${isCurrent ? '<span class="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-aqua-500 align-middle"></span>' : ''}</td>
+            <td class="py-2 px-2.5 text-left border-r border-slate-200 leading-tight">${offText}</td>
             <td class="py-2.5 px-2 text-center font-semibold">${x.attackPts}</td>
             <td class="py-2.5 px-2 text-center font-semibold">${x.blockPts}</td>
             <td class="py-2.5 px-2 text-center font-semibold text-emerald-700">${x.aces}</td>
@@ -3919,6 +4040,7 @@
         foot.innerHTML = `
           <tr>
             <td class="py-2.5 px-3 text-center border-r border-slate-200">Total</td>
+            <td class="py-2.5 px-2.5 text-left text-[11px] font-semibold text-slate-500 border-r border-slate-200">Front Row (Z4·Z3·Z2)</td>
             <td class="py-2.5 px-2 text-center">${tAtk}</td>
             <td class="py-2.5 px-2 text-center">${tBlk}</td>
             <td class="py-2.5 px-2 text-center text-emerald-700">${tAce}</td>
@@ -3938,15 +4060,167 @@
         `;
       }
 
+      function computeCoachingInsights(scope) {
+        const events = getEventsForScope(scope);
+        const sum = summarizeEvents(events);
+        const rotMap = computeRotationStats(events);
+        const scopeStreaks = computeServeStreaks(events);
+
+        let title = 'Match Review';
+        let subtitle = '';
+        if (scope === 'season') {
+          title = (state.teamName ? `${state.teamName} — ` : '') + 'Full Season Review';
+          subtitle = `${getAllMatchesList().length} match(es) tracked · ${events.length} events`;
+        } else {
+          const matchObj = scope === 'current'
+            ? { name: state.matchName, date: state.matchDate, tier: state.matchTier }
+            : (state.seasonArchive.find(m => m.id === scope) || { name: state.matchName, date: state.matchDate, tier: state.matchTier });
+          title = `${state.teamName ? state.teamName + ' ' : ''}${matchObj.name || 'Match Review'} (${sum.ourPts}-${sum.oppPts})`;
+          subtitle = `${matchObj.date} · ${matchObj.tier || 'Friendly'} · ${events.length} events`;
+        }
+
+        const htmlPoints = [];
+        const plainPoints = [];
+
+        if (events.length === 0) {
+          const emptyMsg = 'No events logged yet in this scope. Start tapping points in the Log tab (or load a saved match) to generate live coaching takeaways.';
+          htmlPoints.push(emptyMsg);
+          plainPoints.push(emptyMsg);
+        } else {
+          let bestR = 1, worstR = 1;
+          for (let r = 2; r <= 6; r++) {
+            const dBest = rotMap[bestR].ourTotal - rotMap[bestR].oppTotal;
+            const dWorst = rotMap[worstR].ourTotal - rotMap[worstR].oppTotal;
+            const dCur = rotMap[r].ourTotal - rotMap[r].oppTotal;
+            if (dCur > dBest) bestR = r;
+            if (dCur < dWorst) worstR = r;
+          }
+          const bDiff = rotMap[bestR].ourTotal - rotMap[bestR].oppTotal;
+          const wDiff = rotMap[worstR].ourTotal - rotMap[worstR].oppTotal;
+          const bestOff = getOffenseLineForRotation(scope, 'all', bestR, events);
+          const worstOff = getOffenseLineForRotation(scope, 'all', worstR, events);
+          const bestOffTag = bestOff.label ? ` [Offense line: ${bestOff.label}]` : '';
+          const worstOffTag = worstOff.label ? ` [Offense line: ${worstOff.label}]` : '';
+          const bestOffHtml = bestOff.label ? ` <span class="text-aqua-700 font-semibold">(offense line: ${escapeHtml(bestOff.label)})</span>` : '';
+          const worstOffHtml = worstOff.label ? ` <span class="text-rose-700 font-semibold">(offense line: ${escapeHtml(worstOff.label)})</span>` : '';
+          htmlPoints.push(`<strong>Strongest vs. Weakest Rotation:</strong> R${bestR} leads at <strong>${bDiff > 0 ? '+' + bDiff : bDiff}</strong> (${rotMap[bestR].ourTotal}-${rotMap[bestR].oppTotal})${bestOffHtml}, while R${worstR} is toughest at <strong>${wDiff > 0 ? '+' + wDiff : wDiff}</strong> (${rotMap[worstR].ourTotal}-${rotMap[worstR].oppTotal})${worstOffHtml}.`);
+          plainPoints.push(`Strongest vs Weakest Rotation: R${bestR} ${bDiff > 0 ? '+' + bDiff : bDiff} (${rotMap[bestR].ourTotal}-${rotMap[bestR].oppTotal})${bestOffTag} | R${worstR} ${wDiff > 0 ? '+' + wDiff : wDiff} (${rotMap[worstR].ourTotal}-${rotMap[worstR].oppTotal})${worstOffTag}`);
+
+          const cTot = sum.centerS + sum.centerF;
+          const lTot = sum.lineS + sum.lineF;
+          if (cTot + lTot > 0) {
+            const gap = sum.centerPct - sum.linePct;
+            const edge = gap > 0 ? `Center leads by ${gap} pts` : gap < 0 ? `Line leads by ${Math.abs(gap)} pts` : 'Center and Line are tied';
+            htmlPoints.push(`<strong>Attack Placement Gap:</strong> Center is converting at <strong>${sum.centerPct}%</strong> (${sum.centerS}/${cTot}) vs. Line at <strong>${sum.linePct}%</strong> (${sum.lineS}/${lTot}) - ${edge}.`);
+            plainPoints.push(`Attack Split: Kill ${sum.killPct}% | Center ${sum.centerPct}% (${sum.centerS}/${cTot}) vs Line ${sum.linePct}% (${sum.lineS}/${lTot}) - ${edge}`);
+          } else {
+            htmlPoints.push('<strong>Attack Placement Gap:</strong> Log Center and Line attacks to compare placement efficiency.');
+          }
+
+          const egRatio = sum.givenPts > 0 ? (sum.earnedPts / sum.givenPts).toFixed(2) + 'x' : (sum.earnedPts > 0 ? `${sum.earnedPts}:0` : '0:0');
+          htmlPoints.push(`<strong>Earned vs. Given Points:</strong> <strong>${sum.earnedPts}</strong> earned (Attack + Block + Aces) vs. <strong>${sum.givenPts}</strong> given (${egRatio} ratio).`);
+          plainPoints.push(`Earned vs Given: ${sum.earnedPts} earned vs ${sum.givenPts} given (${egRatio})`);
+
+          const errSources = [
+            { name: 'Bad Pass', count: sum.badPass },
+            { name: 'No Coverage', count: sum.noCoverage },
+            { name: 'Unforced errors', count: sum.unfErr },
+            { name: 'Failed serves', count: sum.serveF },
+            { name: 'Attack misses (Ctr/Line)', count: sum.centerF + sum.lineF },
+            { name: 'Failed blocks', count: sum.blockF }
+          ].sort((a, b) => b.count - a.count);
+          if (errSources[0].count > 0) {
+            htmlPoints.push(`<strong>Biggest Error Source:</strong> ${errSources[0].name} leads with <strong>${errSources[0].count}</strong>${errSources[1].count > 0 ? ` (followed by ${errSources[1].name}: ${errSources[1].count})` : ''}.`);
+            plainPoints.push(`Biggest Error Source: ${errSources[0].name} (${errSources[0].count})${errSources[1].count > 0 ? `, then ${errSources[1].name} (${errSources[1].count})` : ''}`);
+          }
+
+          if (scopeStreaks.bestOverall && scopeStreaks.bestOverall.run > 0) {
+            const b = scopeStreaks.bestOverall;
+            const runFront = (b.frontRow && b.frontRow.length)
+              ? formatOffenseLine(b.frontRow)
+              : (b.rot ? getOffenseLineForRotation(scope, b.set || 'all', b.rot, events).label : '');
+            const runFrontHtml = runFront ? ` · <span class="text-emerald-800 font-semibold">Offense line: ${escapeHtml(runFront)}</span>` : '';
+            const runFrontPlain = runFront ? ` | Offense line: ${runFront}` : '';
+            htmlPoints.push(`<strong>Best Serving Run (Making Points):</strong> #${escapeHtml(b.player)}${b.name ? ' ' + escapeHtml(b.name) : ''} strung together <strong>${b.run}</strong> consecutive point${b.run === 1 ? '' : 's'} on serve${b.rot ? ` (R${b.rot})` : ''}${runFrontHtml}.`);
+            plainPoints.push(`Best Serving Run: #${b.player}${b.name ? ' ' + b.name : ''} — ${b.run} in a row on serve${b.rot ? ` (R${b.rot})` : ''}${runFrontPlain}`);
+          }
+          if (scopeStreaks.worstReceiveOverall && scopeStreaks.worstReceiveOverall.run > 0) {
+            const w = scopeStreaks.worstReceiveOverall;
+            const recFront = (w.frontRow && w.frontRow.length)
+              ? formatOffenseLine(w.frontRow)
+              : (w.rot ? getOffenseLineForRotation(scope, w.set || 'all', w.rot, events).label : '');
+            const recFrontHtml = recFront ? ` · <span class="text-rose-800 font-semibold">Offense line: ${escapeHtml(recFront)}</span>` : '';
+            const recFrontPlain = recFront ? ` | Offense line: ${recFront}` : '';
+            htmlPoints.push(`<strong>Longest Receive Drought (Stuck):</strong> Got stuck receiving in <strong>R${w.rot}</strong> for <strong>${w.run}</strong> consecutive point${w.run === 1 ? '' : 's'} without getting the ball back${recFrontHtml}.`);
+            plainPoints.push(`Stuck Receiving: R${w.rot} — ${w.run} in a row without side-out${recFrontPlain}`);
+          }
+
+          const totalSubs = events.filter(e => e.statType === 'Substitution').length;
+          if (totalSubs > 0) {
+            htmlPoints.push(`<strong>Substitutions:</strong> <strong>${totalSubs}</strong> substitution${totalSubs === 1 ? '' : 's'} logged in this view.`);
+          }
+        }
+
+        // Per-rotation breakdown with Front-Row Offense Line for shared coaching text
+        const rotLines = [];
+        for (let r = 1; r <= 6; r++) {
+          const x = rotMap[r];
+          if (x.ourTotal === 0 && x.oppTotal === 0) continue;
+          const diff = x.ourTotal - x.oppTotal;
+          const off = getOffenseLineForRotation(scope, 'all', r, events);
+          const frontStr = off.label || formatOffenseLine(x.bestServeFrontRow.length ? x.bestServeFrontRow : x.worstReceiveFrontRow);
+          const tags = [];
+          if (x.bestServeRun > 0) tags.push(`Serve Run ${x.bestServeRun}`);
+          if (x.worstReceiveRun > 0) tags.push(`Stuck ${x.worstReceiveRun}`);
+          rotLines.push(`- R${r}: ${x.ourTotal}-${x.oppTotal} (${diff > 0 ? '+' + diff : diff})${tags.length ? ' [' + tags.join(', ') + ']' : ''}${frontStr ? ' | Offense line: ' + frontStr : ''}`);
+        }
+
+        const shareTextLines = [
+          `${title}`,
+          subtitle,
+          '',
+          ...plainPoints.map(p => `• ${p}`)
+        ];
+        if (rotLines.length > 0) {
+          shareTextLines.push('', 'Rotations & Offense Line (Front Row Z4-Z3-Z2):', ...rotLines);
+        }
+
+        return { title, subtitle, events, sum, rotMap, scopeStreaks, htmlPoints, shareText: shareTextLines.join('\n') };
+      }
+
+      async function shareCoachingInsights() {
+        const scopeSel = document.getElementById('trendsScopeSelect');
+        const scope = (scopeSel && scopeSel.value) || state.reviewScope || 'current';
+        const info = computeCoachingInsights(scope);
+        if (!info.events.length) {
+          showToast('Log at least 1 event before sharing insights', 'error');
+          return;
+        }
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          try {
+            await navigator.share({ title: info.title, text: info.shareText });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(info.shareText).then(() => {
+            showToast('Copied coaching insights (with Offense Lines)!', 'success');
+          }).catch(() => fallbackCopy(info.shareText, 'Coaching Insights'));
+        } else {
+          fallbackCopy(info.shareText, 'Coaching Insights');
+        }
+      }
+
       function renderTrendsTab() {
         const scopeSel = document.getElementById('trendsScopeSelect');
         populateScopeSelect(scopeSel, state.reviewScope);
         const scope = scopeSel.value;
         state.reviewScope = scope;
 
-        const events = getEventsForScope(scope);
-        const sum = summarizeEvents(events);
-        const rotMap = computeRotationStats(events);
+        const insights = computeCoachingInsights(scope);
+        const { events, sum, rotMap, htmlPoints } = insights;
 
         // Huddle header
         const hHeader = document.getElementById('huddleHeader');
@@ -3980,63 +4254,7 @@
           </div>
         `).join('');
 
-        // Auto Coach Talking Points (3-4 crisp computed insights)
-        const points = [];
-        if (events.length === 0) {
-          points.push('No events logged yet in this scope. Start tapping points in the Log tab (or load a saved match) to generate live coaching takeaways.');
-        } else {
-          let bestR = 1, worstR = 1;
-          for (let r = 2; r <= 6; r++) {
-            const dBest = rotMap[bestR].ourTotal - rotMap[bestR].oppTotal;
-            const dWorst = rotMap[worstR].ourTotal - rotMap[worstR].oppTotal;
-            const dCur = rotMap[r].ourTotal - rotMap[r].oppTotal;
-            if (dCur > dBest) bestR = r;
-            if (dCur < dWorst) worstR = r;
-          }
-          const bDiff = rotMap[bestR].ourTotal - rotMap[bestR].oppTotal;
-          const wDiff = rotMap[worstR].ourTotal - rotMap[worstR].oppTotal;
-          points.push(`<strong>Strongest vs. Weakest Rotation:</strong> R${bestR} leads at <strong>${bDiff > 0 ? '+' + bDiff : bDiff}</strong> (${rotMap[bestR].ourTotal}-${rotMap[bestR].oppTotal}), while R${worstR} is toughest at <strong>${wDiff > 0 ? '+' + wDiff : wDiff}</strong> (${rotMap[worstR].ourTotal}-${rotMap[worstR].oppTotal}).`);
-
-          const cTot = sum.centerS + sum.centerF;
-          const lTot = sum.lineS + sum.lineF;
-          if (cTot + lTot > 0) {
-            const gap = sum.centerPct - sum.linePct;
-            const edge = gap > 0 ? `Center leads by ${gap} pts` : gap < 0 ? `Line leads by ${Math.abs(gap)} pts` : 'Center and Line are tied';
-            points.push(`<strong>Attack Placement Gap:</strong> Center is converting at <strong>${sum.centerPct}%</strong> (${sum.centerS}/${cTot}) vs. Line at <strong>${sum.linePct}%</strong> (${sum.lineS}/${lTot}) - ${edge}.`);
-          } else {
-            points.push('<strong>Attack Placement Gap:</strong> Log Center and Line attacks to compare placement efficiency.');
-          }
-
-          const egRatio = sum.givenPts > 0 ? (sum.earnedPts / sum.givenPts).toFixed(2) + 'x' : (sum.earnedPts > 0 ? `${sum.earnedPts}:0` : '0:0');
-          points.push(`<strong>Earned vs. Given Points:</strong> <strong>${sum.earnedPts}</strong> earned (Attack + Block + Aces) vs. <strong>${sum.givenPts}</strong> given (${egRatio} ratio).`);
-
-          const errSources = [
-            { name: 'Bad Pass', count: sum.badPass },
-            { name: 'No Coverage', count: sum.noCoverage },
-            { name: 'Unforced errors', count: sum.unfErr },
-            { name: 'Failed serves', count: sum.serveF },
-            { name: 'Attack misses (Ctr/Line)', count: sum.centerF + sum.lineF },
-            { name: 'Failed blocks', count: sum.blockF }
-          ].sort((a, b) => b.count - a.count);
-          if (errSources[0].count > 0) {
-            points.push(`<strong>Biggest Error Source:</strong> ${errSources[0].name} leads with <strong>${errSources[0].count}</strong>${errSources[1].count > 0 ? ` (followed by ${errSources[1].name}: ${errSources[1].count})` : ''}.`);
-          }
-
-          const scopeStreaks = computeServeStreaks(events);
-          if (scopeStreaks.bestOverall && scopeStreaks.bestOverall.run > 0) {
-            const b = scopeStreaks.bestOverall;
-            points.push(`<strong>Best Serving Run:</strong> #${escapeHtml(b.player)}${b.name ? ' ' + escapeHtml(b.name) : ''} strung together <strong>${b.run}</strong> consecutive point${b.run === 1 ? '' : 's'} on serve${b.rot ? ` (R${b.rot})` : ''}.`);
-          }
-          if (scopeStreaks.worstReceiveOverall && scopeStreaks.worstReceiveOverall.run > 0) {
-            const w = scopeStreaks.worstReceiveOverall;
-            points.push(`<strong>Longest Receive Drought:</strong> Got stuck receiving in <strong>R${w.rot}</strong> for <strong>${w.run}</strong> consecutive point${w.run === 1 ? '' : 's'} without getting the ball back.`);
-          }
-          const totalSubs = events.filter(e => e.statType === 'Substitution').length;
-          if (totalSubs > 0) {
-            points.push(`<strong>Substitutions:</strong> <strong>${totalSubs}</strong> substitution${totalSubs === 1 ? '' : 's'} logged in this view.`);
-          }
-        }
-        document.getElementById('coachTalkingPoints').innerHTML = points.map(t => `
+        document.getElementById('coachTalkingPoints').innerHTML = htmlPoints.map(t => `
           <li class="bg-ice-50 border border-ice-200 rounded-xl p-3 text-slate-800">${t}</li>
         `).join('');
 
@@ -4536,6 +4754,7 @@
       document.getElementById('deepDivePlayerSelect').addEventListener('change', e => {
         state.deepDivePlayer = e.target.value; saveState(); renderTrendsTab();
       });
+      document.getElementById('shareInsightsBtn').addEventListener('click', shareCoachingInsights);
       document.getElementById('huddleToggleBtn').addEventListener('click', () => {
         state.huddleMode = !state.huddleMode; saveState(); renderAll();
       });
@@ -4645,23 +4864,32 @@
       });
 
       // Reset controls
-      document.getElementById('resetSetBtn').addEventListener('click', () => {
+      function clearCurrentSet() {
+        const s = Number(state.activeSet) || 1;
+        const setCount = state.events.filter(e => Number(e.set) === s).length;
+        if (setCount === 0) {
+          showToast(`Set ${s} has no logged stats to clear`);
+          return;
+        }
         const hasSheet = Boolean(getSyncUrl());
         const msg = hasSheet
-          ? `Delete all logged events for Set ${state.activeSet} locally and update your connected Google Sheet?`
-          : `Delete all logged events for Set ${state.activeSet}?`;
-        openConfirm(`Clear Set ${state.activeSet}?`, msg, () => {
-          state.events = state.events.filter(e => Number(e.set) !== Number(state.activeSet));
-          if (state.serveOverride) state.serveOverride[state.activeSet] = null;
+          ? `Delete all ${setCount} logged stat${setCount === 1 ? '' : 's'} for Set ${s} locally and update your connected Google Sheet? Other sets and lineups stay untouched.`
+          : `Delete all ${setCount} logged stat${setCount === 1 ? '' : 's'} for Set ${s}? Other sets and lineups stay untouched.`;
+        openConfirm(`Clear Set ${s}?`, msg, () => {
+          state.events = state.events.filter(e => Number(e.set) !== s);
+          if (state.serveOverride) state.serveOverride[s] = null;
+          if (state.setServeStart) state.setServeStart[s] = 'us';
           saveState();
           renderAll();
           if (hasSheet) {
             syncActiveMatchToSheet(false);
           } else {
-            showToast(`Cleared Set ${state.activeSet}`);
+            showToast(`Cleared Set ${s} stats`, 'success');
           }
         });
-      });
+      }
+      document.getElementById('logClearSetBtn').addEventListener('click', clearCurrentSet);
+      document.getElementById('resetSetBtn').addEventListener('click', clearCurrentSet);
       document.getElementById('resetAllBtn').addEventListener('click', () => {
         clearMatchStats(state.matchId);
       });
@@ -4678,15 +4906,23 @@
       // Export & Backup
       function doPlayerCsv(events) { const x = buildPlayerExport(events); downloadFile(`${safeSlug(state.matchName)}_player_stats.csv`, rowsToDelimited(x.headers, x.rows, ',')); }
       function doPlayerTsv(events) { const x = buildPlayerExport(events); copyText(rowsToDelimited(x.headers, x.rows, '\t'), 'Player Stats'); }
-      function doRotCsv(events) { const x = buildRotationExport(events); downloadFile(`${safeSlug(state.matchName)}_rotation_stats.csv`, rowsToDelimited(x.headers, x.rows, ',')); }
-      function doRotTsv(events) { const x = buildRotationExport(events); copyText(rowsToDelimited(x.headers, x.rows, '\t'), 'Rotation Stats'); }
+      function doRotCsv(events, scope, setVal) { const x = buildRotationExport(events, scope, setVal); downloadFile(`${safeSlug(state.matchName)}_rotation_stats.csv`, rowsToDelimited(x.headers, x.rows, ',')); }
+      function doRotTsv(events, scope, setVal) { const x = buildRotationExport(events, scope, setVal); copyText(rowsToDelimited(x.headers, x.rows, '\t'), 'Rotation Stats'); }
       function doLogCsv(events, label) { const x = buildMatchLogExport(events); downloadFile(`${safeSlug(label || state.matchName)}_match_log.csv`, rowsToDelimited(x.headers, x.rows, ',')); }
       function doLogTsv(events) { const x = buildMatchLogExport(events); copyText(rowsToDelimited(x.headers, x.rows, '\t'), 'Match Log'); }
 
       document.getElementById('dlPlayerCsvBtn').addEventListener('click', () => doPlayerCsv(filterEvents(getEventsForScope(document.getElementById('playerFilterScope').value), document.getElementById('playerFilterSet').value, document.getElementById('playerFilterRot').value, 'all')));
       document.getElementById('copyPlayerTsvBtn').addEventListener('click', () => doPlayerTsv(filterEvents(getEventsForScope(document.getElementById('playerFilterScope').value), document.getElementById('playerFilterSet').value, document.getElementById('playerFilterRot').value, 'all')));
-      document.getElementById('dlRotCsvBtn').addEventListener('click', () => doRotCsv(filterEvents(getEventsForScope(document.getElementById('rotFilterScope').value), document.getElementById('rotFilterSet').value, 'all', 'all')));
-      document.getElementById('copyRotTsvBtn').addEventListener('click', () => doRotTsv(filterEvents(getEventsForScope(document.getElementById('rotFilterScope').value), document.getElementById('rotFilterSet').value, 'all', 'all')));
+      document.getElementById('dlRotCsvBtn').addEventListener('click', () => {
+        const sc = document.getElementById('rotFilterScope').value;
+        const sv = document.getElementById('rotFilterSet').value;
+        doRotCsv(filterEvents(getEventsForScope(sc), sv, 'all', 'all'), sc, sv);
+      });
+      document.getElementById('copyRotTsvBtn').addEventListener('click', () => {
+        const sc = document.getElementById('rotFilterScope').value;
+        const sv = document.getElementById('rotFilterSet').value;
+        doRotTsv(filterEvents(getEventsForScope(sc), sv, 'all', 'all'), sc, sv);
+      });
       document.getElementById('dlLogCsvBtn').addEventListener('click', () => doLogCsv(filterEvents(state.events, document.getElementById('pbpFilterSet').value, document.getElementById('pbpFilterRot').value, document.getElementById('pbpFilterPlayer').value)));
       document.getElementById('copyLogTsvBtn').addEventListener('click', () => doLogTsv(filterEvents(state.events, document.getElementById('pbpFilterSet').value, document.getElementById('pbpFilterRot').value, document.getElementById('pbpFilterPlayer').value)));
 
