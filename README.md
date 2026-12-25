@@ -31,7 +31,11 @@ A generic, mobile-friendly, offline-capable courtside web app for tracking Catch
   - **`Attack Share %`** counts **all** attack attempts (including `Into Blk`) divided by team total attacks.
   - **`Ace +1`** awards `+1` Our Point (legacy `Serve / Success` rows remain neutral and non-scoring). **`Bad Srv -1`** unconditionally adds `+1` Opponent Point.
   - **`Net Impact`** = `Attack Pts + Kill Blocks + Aces - Bad Srv - Unf. Err - Bad Pass - No Cov`.
-- **Trends, Offense-Line Insights & Shareable Recap:** Built for team huddles with **Share Insights** (one-tap native share / copy of key takeaways and rotation-by-rotation momentum with each rotation's **Front-Row Offense Line `Z4·Z3·Z2`**), **Present / Huddle View**, print support, `Current Match` vs. `Full Season` scope, Set 1–3 comparison, inline SVG charts (Rotation R1–R6 differential and match-by-match season trends with 3-match rolling average), Player Deep Dive, and Auto Coach Talking Points highlighting which players were on the offense line when we were making points or stuck receiving.
+- **Trends, Front/Back Lineup Chemistry & AI Coaching (`Copy for AI` + Ask Gemini):**
+  - **Built-in Front & Back Line Chemistry:** Automatically tracks per-rally **Front Row (`Z4·Z3·Z2`)** and **Back Row (`Z5·Z6·Z1`)** lineups (including active Libero swaps and mid-set subs) with a **Pairs (2) / Full Line (3)** toggle — showing which front-row combos win points (`Diff`, `Atk+Blk`, `Win %`) and which back-row combos **lose the fewest points** (`Lose %`, `Bad Pass + No Coverage`, `Diff`).
+  - **1-Tap `Copy for AI` (Zero API Keys):** Copies a ready-to-paste coaching prompt + exact Front/Back chemistry, rotation offense lines, streaks, and player stats so any coach (even on free Gmail) can paste straight into Gemini, ChatGPT, or Claude.
+  - **Google Sheets `Ask Gemini` Ready:** Every rally syncs `Front Row (Z4·Z3·Z2)` and `Back Row (Z5·Z6·Z1)` into `Match Log` columns `K:L` (leaving all `A:J` formulas untouched), so teams with Gemini in Google Sheets can ask natural-language lineup questions directly inside their spreadsheet.
+  - **Shareable Recap & Huddle View:** Includes **Share Insights** (native share / copy with each rotation's Front-Row Offense Line), **Present / Huddle View**, print support, `Current Match` vs. `Full Season` scope, Set 1–3 comparison, inline SVG charts (Rotation R1–R6 differential and match-by-match season trends with 3-match rolling average), Player Deep Dive, and Auto Coach Talking Points.
 - **True Offline PWA Support & Backups:** Ships precompiled static CSS (`styles.css`), Web App Manifest (`manifest.json`), vector icon (`icon.svg`), and a Service Worker (`sw.js`) so the installed home-screen app loads and logs fully offline in gyms with no signal. Auto-saves locally in the browser (with a safe in-memory fallback), supports full Season JSON export/import, and provides 1-to-1 Google Sheet CSV/TSV exports.
 
 ## Quick Setup (For Any Team)
@@ -52,7 +56,7 @@ https://wrdana.github.io/catchballstats/?sheet=<URL_ENCODED_EXEC_URL>
 
 > **Note on CORS & Updates:** When posting from GitHub Pages, the app uses `Content-Type: text/plain;charset=utf-8` and automatically falls back to `mode: "no-cors"` if Google's 302 redirect blocks the response. Whenever you update `Code.gs`, go to **Deploy → Manage deployments → Edit → New version → Deploy** (keeping **Who has access: Anyone**).
 
-## Match Log Schema (`A:J`, rows 5+)
+## Match Log Schema (`A:L`, rows 5+)
 
 | Col | Field | Values / Notes |
 | --- | --- | --- |
@@ -66,6 +70,8 @@ https://wrdana.github.io/catchballstats/?sheet=<URL_ENCODED_EXEC_URL>
 | H | Stat Type | `Attack`, `Block`, `Serve`, `Unforced Error`, `Bad Pass`, `No Coverage`, `Opponent Error`, `Point Conceded`, `Substitution` |
 | I | Zone / Placement | `Center`, `Line`, `Blocked`, `Z1`–`Z6` (for substitutions), or blank |
 | J | Outcome | `Success`/`Point`, `Fail`, `Blocked`, `Kill`, `Soft`, `Ineffective`, `Ace`, `Error`, `Point Lost`, `Our Point`, `Opp Point`, or `In: #X Name / Out: #Y Name` (legacy `Serve / Success` remains neutral) |
+| K | Front Row (Z4·Z3·Z2) | Optional per-rally front-row players (e.g., `#12 Maya, #7 Dana, #3 Noa`); synced for Lineup Chemistry & Ask Gemini |
+| L | Back Row (Z5·Z6·Z1) | Optional per-rally back-row players including active Libero (e.g., `#8 Liv, #5 Talia, #11 Eli`); synced for Lineup Chemistry & Ask Gemini |
 
 ## Phone Setup (Add to Home Screen)
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'catchball-stats-v6';
+const CACHE_NAME = 'catchball-stats-v7';
 const APP_SHELL = [
   './',
   './index.html',

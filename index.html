@@ -429,6 +429,12 @@
             </svg>
             <span>Share Insights</span>
           </button>
+          <button type="button" id="copyAiPromptBtn" class="tap-btn px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm" title="Copy a ready-to-paste coaching prompt with Front/Back chemistry & match stats for Gemini, ChatGPT, or Claude">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+            </svg>
+            <span>Copy for AI</span>
+          </button>
           <button type="button" id="huddleToggleBtn" class="tap-btn px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold flex items-center gap-1.5">
             <span id="huddleToggleLabel">Present / Huddle View</span>
           </button>
@@ -465,6 +471,24 @@
           <span class="text-[11px] text-slate-400">Computed from active scope</span>
         </div>
         <ul id="coachTalkingPoints" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs sm:text-sm huddle-text"></ul>
+      </div>
+
+      <!-- Front & Back Line Chemistry -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 huddle-card space-y-3 print-break">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-navy-900">Front &amp; Back Line Chemistry</h2>
+            <p class="text-[11px] text-slate-500">Who scores together up front (Z4·Z3·Z2) and who loses the fewest points in the back row (Z5·Z6·Z1), including Libero &amp; subs. Also synced to Google Sheets cols K:L for Ask Gemini.</p>
+          </div>
+          <div class="flex items-center gap-1.5 no-print">
+            <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+              <button type="button" id="chemModePairsBtn" class="tap-btn px-2.5 py-1 rounded-lg text-[11px] font-bold">Pairs (2)</button>
+              <button type="button" id="chemModeLinesBtn" class="tap-btn px-2.5 py-1 rounded-lg text-[11px] font-bold">Full Line (3)</button>
+            </div>
+          </div>
+        </div>
+        <div id="chemistryHighlights" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        <div id="chemistryContent" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
       </div>
 
       <!-- In-Game View: Set Comparison + Rotation Differential SVG Chart -->
@@ -719,7 +743,7 @@
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
           <h2 class="text-sm font-extrabold text-navy-900 uppercase tracking-wider">Export to Google Sheets &amp; Backup</h2>
           <p class="text-xs text-slate-600">
-            <strong>Match Log CSV</strong> matches the 10-column Google Sheet schema (<code class="bg-slate-100 px-1 rounded">Date, Match / Opponent, Tier, Set, Rotation, Player #, Player Name, Stat Type, Zone / Placement, Outcome</code>) starting at <code class="bg-slate-100 px-1 rounded">A5</code>.
+            <strong>Match Log CSV</strong> matches the 12-column Google Sheet schema (<code class="bg-slate-100 px-1 rounded">Date, Match / Opponent, Tier, Set, Rotation, Player #, Player Name, Stat Type, Zone / Placement, Outcome, Front Row (Z4·Z3·Z2), Back Row (Z5·Z6·Z1)</code>) starting at <code class="bg-slate-100 px-1 rounded">A5</code>. Columns <code class="bg-slate-100 px-1 rounded">K:L</code> enable Ask Gemini &amp; lineup chemistry analysis without changing any existing <code class="bg-slate-100 px-1 rounded">A:J</code> formulas.
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button type="button" id="expMatchLogCsv" class="tap-btn px-3 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold text-left flex items-center justify-between">
@@ -987,6 +1011,7 @@
           showAttendanceDrawer: false,
           huddleMode: false,
           reviewScope: 'current',
+          chemistryMode: 'pairs',
           deepDivePlayer: '',
           settings: {
             countFailedServeAsUnfErr: false
@@ -1059,7 +1084,9 @@
             playerName: ev.playerName != null ? String(ev.playerName) : '',
             statType: ev.statType || ev.stat || 'Unforced Error',
             zone: ev.zone != null ? String(ev.zone) : '',
-            outcome: ev.outcome || 'Error'
+            outcome: ev.outcome || 'Error',
+            frontRow: ev.frontRow != null ? String(ev.frontRow).trim() : '',
+            backRow: ev.backRow != null ? String(ev.backRow).trim() : ''
           };
           if (ev._subMeta && typeof ev._subMeta === 'object') {
             clean._subMeta = {
@@ -1167,6 +1194,7 @@
         merged.activeSet = Math.min(MAX_SETS, Math.max(1, Number(merged.activeSet) || 1));
         merged.activeRotation = Math.min(6, Math.max(1, Number(merged.activeRotation) || 1));
         merged.activeTab = VALID_TABS.has(merged.activeTab) ? merged.activeTab : 'log';
+        merged.chemistryMode = merged.chemistryMode === 'lines' ? 'lines' : 'pairs';
         return merged;
       }
 
@@ -1247,7 +1275,7 @@
           safeSetStorage(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {}
       }
-      const APPS_SCRIPT_CODE = "/**\n * Catchball Match Stats Tracker \u2014 Generic Google Apps Script Backend\n * Works with ANY copy of the Catchball Match Stats Tracker spreadsheet!\n *\n * Tabs read/written automatically:\n *   - Roster    (A1:D -> Player #, Player Name, Team, Active)\n *   - Matches   (A1:K -> Date, Time, Opponent, Tier, S1 Us, S1 Opp, S2 Us, S2 Opp, S3 Us, S3 Opp, Result Note)\n *   - Match Log (A4:J4 headers, data starts at row 5)\n *\n * Deploy via: Extensions -> Apps Script -> Deploy -> New deployment\n *   Type: Web app | Execute as: Me | Who has access: Anyone\n */\n\nconst SHEET_LOG = 'Match Log';\nconst SHEET_ROSTER = 'Roster';\nconst SHEET_MATCHES = 'Matches';\nconst LOG_START_ROW = 5;\nconst LOG_COLS = 10;\n\nfunction getSpreadsheet_() {\n  return SpreadsheetApp.getActiveSpreadsheet();\n}\n\nfunction normalizeDateCell_(val) {\n  if (!val) return '';\n  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {\n    const tz = Session.getScriptTimeZone() || 'America/New_York';\n    return Utilities.formatDate(val, tz, 'yyyy-MM-dd');\n  }\n  const s = String(val).trim();\n  const m = s.match(/^(\\d{4}-\\d{2}-\\d{2})/);\n  return m ? m[1] : s;\n}\n\nfunction formatTimeCell_(val) {\n  if (!val) return '';\n  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {\n    const tz = Session.getScriptTimeZone() || 'America/New_York';\n    return Utilities.formatDate(val, tz, 'h:mm a');\n  }\n  return String(val).trim();\n}\n\nfunction jsonOut_(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction readRoster_(ss) {\n  const sh = ss.getSheetByName(SHEET_ROSTER);\n  if (!sh) return { roster: [], teamName: '' };\n  const lastRow = sh.getLastRow();\n  if (lastRow < 2) return { roster: [], teamName: '' };\n  const values = sh.getRange(2, 1, lastRow - 1, 4).getValues();\n  const roster = [];\n  let teamName = '';\n  for (let i = 0; i < values.length; i++) {\n    const num = String(values[i][0] || '').trim();\n    const name = String(values[i][1] || '').trim();\n    const team = String(values[i][2] || '').trim();\n    const activeRaw = String(values[i][3] || 'YES').trim().toUpperCase();\n    if (!num) continue;\n    if (activeRaw === 'NO' || activeRaw === 'FALSE' || activeRaw === '0') continue;\n    if (!teamName && team) teamName = team;\n    roster.push({\n      id: 'p_' + num,\n      number: num,\n      name: name,\n      team: team\n    });\n  }\n  return { roster: roster, teamName: teamName };\n}\n\nfunction readMatches_(ss) {\n  const sh = ss.getSheetByName(SHEET_MATCHES);\n  if (!sh) return [];\n  const lastRow = sh.getLastRow();\n  if (lastRow < 2) return [];\n  const values = sh.getRange(2, 1, lastRow - 1, 11).getValues();\n  const matches = [];\n  for (let i = 0; i < values.length; i++) {\n    const r = values[i];\n    const date = normalizeDateCell_(r[0]);\n    const opponent = String(r[2] || '').trim();\n    if (!date && !opponent) continue;\n    const time = formatTimeCell_(r[1]);\n    const tier = String(r[3] || 'Gold').trim();\n    const s1u = r[4] !== '' && r[4] != null ? Number(r[4]) : null;\n    const s1o = r[5] !== '' && r[5] != null ? Number(r[5]) : null;\n    const s2u = r[6] !== '' && r[6] != null ? Number(r[6]) : null;\n    const s2o = r[7] !== '' && r[7] != null ? Number(r[7]) : null;\n    const s3u = r[8] !== '' && r[8] != null ? Number(r[8]) : null;\n    const s3o = r[9] !== '' && r[9] != null ? Number(r[9]) : null;\n    const resultNote = String(r[10] || '').trim();\n\n    const sets = {};\n    let totalUs = 0, totalOpp = 0;\n    if (s1u !== null && s1o !== null && !isNaN(s1u) && !isNaN(s1o)) { sets[1] = { us: s1u, opp: s1o }; totalUs += s1u; totalOpp += s1o; }\n    if (s2u !== null && s2o !== null && !isNaN(s2u) && !isNaN(s2o)) { sets[2] = { us: s2u, opp: s2o }; totalUs += s2u; totalOpp += s2o; }\n    if (s3u !== null && s3o !== null && !isNaN(s3u) && !isNaN(s3o)) { sets[3] = { us: s3u, opp: s3o }; totalUs += s3u; totalOpp += s3o; }\n\n    const matchName = opponent.toLowerCase().indexOf('vs.') === 0 ? opponent : ('vs. ' + opponent);\n    const diff = totalUs - totalOpp;\n    const hasScores = Object.keys(sets).length > 0;\n    const officialScore = hasScores ? {\n      result: (resultNote ? resultNote + ' ' : '') + '(' + totalUs + '-' + totalOpp + ', ' + (diff > 0 ? '+' + diff : diff) + ')',\n      totalUs: totalUs,\n      totalOpp: totalOpp,\n      sets: sets\n    } : null;\n\n    const slug = (date + '_' + opponent).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');\n    matches.push({\n      id: 'match_' + slug,\n      date: date,\n      time: time,\n      name: matchName,\n      opponent: opponent,\n      tier: tier,\n      officialScore: officialScore,\n      resultNote: resultNote\n    });\n  }\n  return matches;\n}\n\nfunction readLogEvents_(ss) {\n  const sh = ss.getSheetByName(SHEET_LOG);\n  if (!sh) return [];\n  const lastRow = sh.getLastRow();\n  if (lastRow < LOG_START_ROW) return [];\n  const count = lastRow - LOG_START_ROW + 1;\n  const values = sh.getRange(LOG_START_ROW, 1, count, LOG_COLS).getValues();\n  const events = [];\n  for (let i = 0; i < values.length; i++) {\n    const r = values[i];\n    const isBlank = r.every(function (c) { return String(c || '').trim() === ''; });\n    if (isBlank) continue;\n    const matchStr = String(r[1] || '').trim();\n    if (matchStr.indexOf('EXAMPLE') === 0) continue;\n    events.push({\n      id: 'gs_' + (LOG_START_ROW + i),\n      date: normalizeDateCell_(r[0]),\n      match: matchStr,\n      tier: String(r[2] || 'Gold').trim(),\n      set: Number(r[3]) || 1,\n      rotation: Number(r[4]) || 1,\n      player: String(r[5] || 'Team').trim(),\n      playerName: String(r[6] || '').trim(),\n      statType: String(r[7] || '').trim(),\n      zone: String(r[8] || '').trim(),\n      outcome: String(r[9] || '').trim()\n    });\n  }\n  return events;\n}\n\nfunction doGet(e) {\n  try {\n    const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action).toLowerCase() : 'load';\n    const ss = getSpreadsheet_();\n    const sheetTitle = ss.getName();\n    if (action === 'ping') {\n      const sh = ss.getSheetByName(SHEET_LOG);\n      const rowCount = sh && sh.getLastRow() >= LOG_START_ROW ? sh.getLastRow() - LOG_START_ROW + 1 : 0;\n      return jsonOut_({ ok: true, sheet: SHEET_LOG, sheetTitle: sheetTitle, rowCount: rowCount });\n    }\n    const rosterData = readRoster_(ss);\n    const matches = readMatches_(ss);\n    const events = readLogEvents_(ss);\n    return jsonOut_({\n      ok: true,\n      sheetTitle: sheetTitle,\n      teamName: rosterData.teamName,\n      roster: rosterData.roster,\n      matches: matches,\n      events: events,\n      rowCount: events.length\n    });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  }\n}\n\nfunction doPost(e) {\n  const lock = LockService.getScriptLock();\n  try {\n    lock.waitLock(10000);\n    if (!e || !e.postData || !e.postData.contents) {\n      return jsonOut_({ ok: false, error: 'Empty request body.' });\n    }\n    const payload = JSON.parse(e.postData.contents);\n    const action = payload.action || 'replace_match';\n    const ss = getSpreadsheet_();\n\n    if (action === 'save_roster') {\n      let sh = ss.getSheetByName(SHEET_ROSTER);\n      if (!sh) {\n        sh = ss.insertSheet(SHEET_ROSTER);\n        sh.getRange(1, 1, 1, 4).setValues([['Player #', 'Player Name', 'Team', 'Active']]);\n      }\n      const list = Array.isArray(payload.roster) ? payload.roster : [];\n      const teamName = String(payload.teamName || '').trim();\n      const lastRow = sh.getLastRow();\n      if (lastRow >= 2) sh.getRange(2, 1, lastRow - 1, 4).clearContent();\n      const rows = list.filter(function (p) { return p && p.number != null && String(p.number).trim() !== ''; })\n        .map(function (p) {\n          return [String(p.number).trim(), String(p.name || '').trim(), String(p.team || teamName || '').trim(), 'YES'];\n        });\n      if (rows.length > 0) sh.getRange(2, 1, rows.length, 4).setValues(rows);\n      return jsonOut_({ ok: true, action: action, saved: rows.length });\n    }\n\n    if (action === 'save_match') {\n      let sh = ss.getSheetByName(SHEET_MATCHES);\n      if (!sh) {\n        sh = ss.insertSheet(SHEET_MATCHES);\n        sh.getRange(1, 1, 1, 11).setValues([['Date', 'Time', 'Opponent', 'Tier', 'S1 Us', 'S1 Opp', 'S2 Us', 'S2 Opp', 'S3 Us', 'S3 Opp', 'Result Note']]);\n      }\n      const m = payload.match || payload;\n      const date = normalizeDateCell_(m.date);\n      const time = String(m.time || '').trim();\n      const opp = String(m.opponent || m.name || '').replace(/^vs\\.\\s*/i, '').trim();\n      const tier = String(m.tier || 'Gold').trim();\n      const sets = (m.officialScore && m.officialScore.sets) ? m.officialScore.sets : {};\n      const row = [\n        date, time, opp, tier,\n        sets[1] ? sets[1].us : '', sets[1] ? sets[1].opp : '',\n        sets[2] ? sets[2].us : '', sets[2] ? sets[2].opp : '',\n        sets[3] ? sets[3].us : '', sets[3] ? sets[3].opp : '',\n        String(m.resultNote || '').trim()\n      ];\n      const lastRow = sh.getLastRow();\n      let updated = false;\n      if (lastRow >= 2 && date && opp) {\n        const existing = sh.getRange(2, 1, lastRow - 1, 3).getValues();\n        for (let i = 0; i < existing.length; i++) {\n          if (normalizeDateCell_(existing[i][0]) === date && String(existing[i][2] || '').trim() === opp) {\n            sh.getRange(2 + i, 1, 1, 11).setValues([row]);\n            updated = true;\n            break;\n          }\n        }\n      }\n      if (!updated) sh.getRange(Math.max(2, lastRow + 1), 1, 1, 11).setValues([row]);\n      return jsonOut_({ ok: true, action: action, updated: updated });\n    }\n\n    // Default: replace_match / append on Match Log\n    const sheet = ss.getSheetByName(SHEET_LOG);\n    if (!sheet) throw new Error('Sheet \"' + SHEET_LOG + '\" not found.');\n    const incomingRows = Array.isArray(payload.rows) ? payload.rows : [];\n    const cleanRows = incomingRows.map(function (r) {\n      const arr = Array.isArray(r) ? r.slice(0, LOG_COLS) : [];\n      while (arr.length < LOG_COLS) arr.push('');\n      return arr;\n    });\n\n    let deleted = 0;\n    if (action === 'replace_match') {\n      const targetDate = normalizeDateCell_(payload.date);\n      const targetMatch = String(payload.match || '').trim();\n      if (!targetDate || !targetMatch) {\n        return jsonOut_({ ok: false, error: 'replace_match requires date and match fields.' });\n      }\n      const lastRow = sheet.getLastRow();\n      if (lastRow >= LOG_START_ROW) {\n        const count = lastRow - LOG_START_ROW + 1;\n        const values = sheet.getRange(LOG_START_ROW, 1, count, LOG_COLS).getValues();\n        const kept = [];\n        for (let i = 0; i < values.length; i++) {\n          const row = values[i];\n          const isBlank = row.every(function (c) { return String(c || '').trim() === ''; });\n          if (isBlank) continue;\n          if (normalizeDateCell_(row[0]) === targetDate && String(row[1] || '').trim() === targetMatch) {\n            deleted++;\n          } else {\n            kept.push(row);\n          }\n        }\n        sheet.getRange(LOG_START_ROW, 1, count, LOG_COLS).clearContent();\n        const finalRows = kept.concat(cleanRows);\n        if (finalRows.length > 0) {\n          sheet.getRange(LOG_START_ROW, 1, finalRows.length, LOG_COLS).setValues(finalRows);\n        }\n        return jsonOut_({ ok: true, action: action, date: targetDate, match: targetMatch, deleted: deleted, added: cleanRows.length, totalRows: finalRows.length });\n      }\n    }\n\n    if (cleanRows.length > 0) {\n      const startRow = Math.max(LOG_START_ROW, sheet.getLastRow() + 1);\n      sheet.getRange(startRow, 1, cleanRows.length, LOG_COLS).setValues(cleanRows);\n    }\n    const newLastRow = sheet.getLastRow();\n    const totalRows = newLastRow >= LOG_START_ROW ? newLastRow - LOG_START_ROW + 1 : 0;\n    return jsonOut_({ ok: true, action: action, deleted: deleted, added: cleanRows.length, totalRows: totalRows });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  } finally {\n    try { lock.releaseLock(); } catch (err) {}\n  }\n}\n";
+      const APPS_SCRIPT_CODE = "/**\n * Catchball Match Stats Tracker — Generic Google Apps Script Backend\n * Works with ANY copy of the Catchball Match Stats Tracker spreadsheet!\n *\n * Tabs read/written automatically:\n *   - Roster    (A1:D -> Player #, Player Name, Team, Active)\n *   - Matches   (A1:K -> Date, Time, Opponent, Tier, S1 Us, S1 Opp, S2 Us, S2 Opp, S3 Us, S3 Opp, Result Note)\n *   - Match Log (A4:L4 headers, data starts at row 5; K:L optional Front/Back Row lineups)\n *\n * Deploy via: Extensions -> Apps Script -> Deploy -> New deployment\n *   Type: Web app | Execute as: Me | Who has access: Anyone\n */\n\nconst SHEET_LOG = 'Match Log';\nconst SHEET_ROSTER = 'Roster';\nconst SHEET_MATCHES = 'Matches';\nconst LOG_START_ROW = 5;\nconst LOG_COLS = 12;\nconst LOG_LINEUP_HEADERS = ['Front Row (Z4·Z3·Z2)', 'Back Row (Z5·Z6·Z1)'];\n\nfunction getSpreadsheet_() {\n  return SpreadsheetApp.getActiveSpreadsheet();\n}\n\nfunction hasLegacyLegendInL_(sh) {\n  if (!sh) return false;\n  const hdr = sh.getRange(4, 11, 1, 2).getValues()[0];\n  return String(hdr[0] || '').trim() === '' && String(hdr[1] || '').trim() === 'Stat Type';\n}\n\nfunction ensureLineupColumns_(sh) {\n  if (!sh) return;\n  if (hasLegacyLegendInL_(sh)) {\n    sh.insertColumnsBefore(11, 2);\n  }\n  const hdr = sh.getRange(4, 11, 1, 2).getValues()[0];\n  if (!String(hdr[0] || '').trim() || !String(hdr[1] || '').trim()) {\n    try {\n      sh.getRange(4, 10, 1, 1).copyTo(sh.getRange(4, 11, 1, 2), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);\n    } catch (e) {}\n    sh.getRange(4, 11, 1, 2).setValues([LOG_LINEUP_HEADERS]);\n  }\n}\n\nfunction normalizeDateCell_(val) {\n  if (!val) return '';\n  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {\n    const tz = Session.getScriptTimeZone() || 'America/New_York';\n    return Utilities.formatDate(val, tz, 'yyyy-MM-dd');\n  }\n  const s = String(val).trim();\n  const m = s.match(/^(\\d{4}-\\d{2}-\\d{2})/);\n  return m ? m[1] : s;\n}\n\nfunction formatTimeCell_(val) {\n  if (!val) return '';\n  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {\n    const tz = Session.getScriptTimeZone() || 'America/New_York';\n    return Utilities.formatDate(val, tz, 'h:mm a');\n  }\n  return String(val).trim();\n}\n\nfunction jsonOut_(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction readRoster_(ss) {\n  const sh = ss.getSheetByName(SHEET_ROSTER);\n  if (!sh) return { roster: [], teamName: '' };\n  const lastRow = sh.getLastRow();\n  if (lastRow < 2) return { roster: [], teamName: '' };\n  const values = sh.getRange(2, 1, lastRow - 1, 4).getValues();\n  const roster = [];\n  let teamName = '';\n  for (let i = 0; i < values.length; i++) {\n    const num = String(values[i][0] || '').trim();\n    const name = String(values[i][1] || '').trim();\n    const team = String(values[i][2] || '').trim();\n    const activeRaw = String(values[i][3] || 'YES').trim().toUpperCase();\n    if (!num) continue;\n    if (activeRaw === 'NO' || activeRaw === 'FALSE' || activeRaw === '0') continue;\n    if (!teamName && team) teamName = team;\n    roster.push({\n      id: 'p_' + num,\n      number: num,\n      name: name,\n      team: team\n    });\n  }\n  return { roster: roster, teamName: teamName };\n}\n\nfunction readMatches_(ss) {\n  const sh = ss.getSheetByName(SHEET_MATCHES);\n  if (!sh) return [];\n  const lastRow = sh.getLastRow();\n  if (lastRow < 2) return [];\n  const values = sh.getRange(2, 1, lastRow - 1, 11).getValues();\n  const matches = [];\n  for (let i = 0; i < values.length; i++) {\n    const r = values[i];\n    const date = normalizeDateCell_(r[0]);\n    const opponent = String(r[2] || '').trim();\n    if (!date && !opponent) continue;\n    const time = formatTimeCell_(r[1]);\n    const tier = String(r[3] || 'Gold').trim();\n    const s1u = r[4] !== '' && r[4] != null ? Number(r[4]) : null;\n    const s1o = r[5] !== '' && r[5] != null ? Number(r[5]) : null;\n    const s2u = r[6] !== '' && r[6] != null ? Number(r[6]) : null;\n    const s2o = r[7] !== '' && r[7] != null ? Number(r[7]) : null;\n    const s3u = r[8] !== '' && r[8] != null ? Number(r[8]) : null;\n    const s3o = r[9] !== '' && r[9] != null ? Number(r[9]) : null;\n    const resultNote = String(r[10] || '').trim();\n\n    const sets = {};\n    let totalUs = 0, totalOpp = 0;\n    if (s1u !== null && s1o !== null && !isNaN(s1u) && !isNaN(s1o)) { sets[1] = { us: s1u, opp: s1o }; totalUs += s1u; totalOpp += s1o; }\n    if (s2u !== null && s2o !== null && !isNaN(s2u) && !isNaN(s2o)) { sets[2] = { us: s2u, opp: s2o }; totalUs += s2u; totalOpp += s2o; }\n    if (s3u !== null && s3o !== null && !isNaN(s3u) && !isNaN(s3o)) { sets[3] = { us: s3u, opp: s3o }; totalUs += s3u; totalOpp += s3o; }\n\n    const matchName = opponent.toLowerCase().indexOf('vs.') === 0 ? opponent : ('vs. ' + opponent);\n    const diff = totalUs - totalOpp;\n    const hasScores = Object.keys(sets).length > 0;\n    const officialScore = hasScores ? {\n      result: (resultNote ? resultNote + ' ' : '') + '(' + totalUs + '-' + totalOpp + ', ' + (diff > 0 ? '+' + diff : diff) + ')',\n      totalUs: totalUs,\n      totalOpp: totalOpp,\n      sets: sets\n    } : null;\n\n    const slug = (date + '_' + opponent).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');\n    matches.push({\n      id: 'match_' + slug,\n      date: date,\n      time: time,\n      name: matchName,\n      opponent: opponent,\n      tier: tier,\n      officialScore: officialScore,\n      resultNote: resultNote\n    });\n  }\n  return matches;\n}\n\nfunction readLogEvents_(ss) {\n  const sh = ss.getSheetByName(SHEET_LOG);\n  if (!sh) return [];\n  const lastRow = sh.getLastRow();\n  if (lastRow < LOG_START_ROW) return [];\n  const count = lastRow - LOG_START_ROW + 1;\n  const colsToRead = hasLegacyLegendInL_(sh) ? 10 : LOG_COLS;\n  const values = sh.getRange(LOG_START_ROW, 1, count, colsToRead).getValues();\n  const events = [];\n  for (let i = 0; i < values.length; i++) {\n    const r = values[i];\n    const isBlank = r.slice(0, 10).every(function (c) { return String(c || '').trim() === ''; });\n    if (isBlank) continue;\n    const matchStr = String(r[1] || '').trim();\n    if (matchStr.indexOf('EXAMPLE') === 0) continue;\n    events.push({\n      id: 'gs_' + (LOG_START_ROW + i),\n      date: normalizeDateCell_(r[0]),\n      match: matchStr,\n      tier: String(r[2] || 'Gold').trim(),\n      set: Number(r[3]) || 1,\n      rotation: Number(r[4]) || 1,\n      player: String(r[5] || 'Team').trim(),\n      playerName: String(r[6] || '').trim(),\n      statType: String(r[7] || '').trim(),\n      zone: String(r[8] || '').trim(),\n      outcome: String(r[9] || '').trim(),\n      frontRow: colsToRead >= 11 ? String(r[10] || '').trim() : '',\n      backRow: colsToRead >= 12 ? String(r[11] || '').trim() : ''\n    });\n  }\n  return events;\n}\n\nfunction doGet(e) {\n  try {\n    const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action).toLowerCase() : 'load';\n    const ss = getSpreadsheet_();\n    const sheetTitle = ss.getName();\n    if (action === 'ping') {\n      const sh = ss.getSheetByName(SHEET_LOG);\n      const rowCount = sh && sh.getLastRow() >= LOG_START_ROW ? sh.getLastRow() - LOG_START_ROW + 1 : 0;\n      return jsonOut_({ ok: true, sheet: SHEET_LOG, sheetTitle: sheetTitle, rowCount: rowCount });\n    }\n    const rosterData = readRoster_(ss);\n    const matches = readMatches_(ss);\n    const events = readLogEvents_(ss);\n    return jsonOut_({\n      ok: true,\n      sheetTitle: sheetTitle,\n      teamName: rosterData.teamName,\n      roster: rosterData.roster,\n      matches: matches,\n      events: events,\n      rowCount: events.length\n    });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  }\n}\n\nfunction doPost(e) {\n  const lock = LockService.getScriptLock();\n  try {\n    lock.waitLock(10000);\n    if (!e || !e.postData || !e.postData.contents) {\n      return jsonOut_({ ok: false, error: 'Empty request body.' });\n    }\n    const payload = JSON.parse(e.postData.contents);\n    const action = payload.action || 'replace_match';\n    const ss = getSpreadsheet_();\n\n    if (action === 'save_roster') {\n      let sh = ss.getSheetByName(SHEET_ROSTER);\n      if (!sh) {\n        sh = ss.insertSheet(SHEET_ROSTER);\n        sh.getRange(1, 1, 1, 4).setValues([['Player #', 'Player Name', 'Team', 'Active']]);\n      }\n      const list = Array.isArray(payload.roster) ? payload.roster : [];\n      const teamName = String(payload.teamName || '').trim();\n      const lastRow = sh.getLastRow();\n      if (lastRow >= 2) sh.getRange(2, 1, lastRow - 1, 4).clearContent();\n      const rows = list.filter(function (p) { return p && p.number != null && String(p.number).trim() !== ''; })\n        .map(function (p) {\n          return [String(p.number).trim(), String(p.name || '').trim(), String(p.team || teamName || '').trim(), 'YES'];\n        });\n      if (rows.length > 0) sh.getRange(2, 1, rows.length, 4).setValues(rows);\n      return jsonOut_({ ok: true, action: action, saved: rows.length });\n    }\n\n    if (action === 'save_match') {\n      let sh = ss.getSheetByName(SHEET_MATCHES);\n      if (!sh) {\n        sh = ss.insertSheet(SHEET_MATCHES);\n        sh.getRange(1, 1, 1, 11).setValues([['Date', 'Time', 'Opponent', 'Tier', 'S1 Us', 'S1 Opp', 'S2 Us', 'S2 Opp', 'S3 Us', 'S3 Opp', 'Result Note']]);\n      }\n      const m = payload.match || payload;\n      const date = normalizeDateCell_(m.date);\n      const time = String(m.time || '').trim();\n      const opp = String(m.opponent || m.name || '').replace(/^vs\\.\\s*/i, '').trim();\n      const tier = String(m.tier || 'Gold').trim();\n      const sets = (m.officialScore && m.officialScore.sets) ? m.officialScore.sets : {};\n      const row = [\n        date, time, opp, tier,\n        sets[1] ? sets[1].us : '', sets[1] ? sets[1].opp : '',\n        sets[2] ? sets[2].us : '', sets[2] ? sets[2].opp : '',\n        sets[3] ? sets[3].us : '', sets[3] ? sets[3].opp : '',\n        String(m.resultNote || '').trim()\n      ];\n      const lastRow = sh.getLastRow();\n      let updated = false;\n      if (lastRow >= 2 && date && opp) {\n        const existing = sh.getRange(2, 1, lastRow - 1, 3).getValues();\n        for (let i = 0; i < existing.length; i++) {\n          if (normalizeDateCell_(existing[i][0]) === date && String(existing[i][2] || '').trim() === opp) {\n            sh.getRange(2 + i, 1, 1, 11).setValues([row]);\n            updated = true;\n            break;\n          }\n        }\n      }\n      if (!updated) sh.getRange(Math.max(2, lastRow + 1), 1, 1, 11).setValues([row]);\n      return jsonOut_({ ok: true, action: action, updated: updated });\n    }\n\n    // Default: replace_match / append on Match Log\n    const sheet = ss.getSheetByName(SHEET_LOG);\n    if (!sheet) throw new Error('Sheet \"' + SHEET_LOG + '\" not found.');\n    ensureLineupColumns_(sheet);\n    const incomingRows = Array.isArray(payload.rows) ? payload.rows : [];\n    const cleanRows = incomingRows.map(function (r) {\n      const arr = Array.isArray(r) ? r.slice(0, LOG_COLS) : [];\n      while (arr.length < LOG_COLS) arr.push('');\n      return arr;\n    });\n\n    let deleted = 0;\n    if (action === 'replace_match') {\n      const targetDate = normalizeDateCell_(payload.date);\n      const targetMatch = String(payload.match || '').trim();\n      if (!targetDate || !targetMatch) {\n        return jsonOut_({ ok: false, error: 'replace_match requires date and match fields.' });\n      }\n      const lastRow = sheet.getLastRow();\n      if (lastRow >= LOG_START_ROW) {\n        const count = lastRow - LOG_START_ROW + 1;\n        const values = sheet.getRange(LOG_START_ROW, 1, count, LOG_COLS).getValues();\n        const kept = [];\n        for (let i = 0; i < values.length; i++) {\n          const row = values[i];\n          const isBlank = row.slice(0, 10).every(function (c) { return String(c || '').trim() === ''; });\n          if (isBlank) continue;\n          if (normalizeDateCell_(row[0]) === targetDate && String(row[1] || '').trim() === targetMatch) {\n            deleted++;\n          } else {\n            kept.push(row);\n          }\n        }\n        sheet.getRange(LOG_START_ROW, 1, count, LOG_COLS).clearContent();\n        const finalRows = kept.concat(cleanRows);\n        if (finalRows.length > 0) {\n          sheet.getRange(LOG_START_ROW, 1, finalRows.length, LOG_COLS).setValues(finalRows);\n        }\n        return jsonOut_({ ok: true, action: action, date: targetDate, match: targetMatch, deleted: deleted, added: cleanRows.length, totalRows: finalRows.length });\n      }\n    }\n\n    if (cleanRows.length > 0) {\n      const startRow = Math.max(LOG_START_ROW, sheet.getLastRow() + 1);\n      sheet.getRange(startRow, 1, cleanRows.length, LOG_COLS).setValues(cleanRows);\n    }\n    const newLastRow = sheet.getLastRow();\n    const totalRows = newLastRow >= LOG_START_ROW ? newLastRow - LOG_START_ROW + 1 : 0;\n    return jsonOut_({ ok: true, action: action, deleted: deleted, added: cleanRows.length, totalRows: totalRows });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });\n  } finally {\n    try { lock.releaseLock(); } catch (err) {}\n  }\n}\n";
       let autoSyncTimer = null;
       let syncInFlight = false;
       let syncPendingAfterFlight = false;
@@ -2436,6 +2464,9 @@
         const prevRot = Number(state.activeRotation) || 1;
         const prevSide = getCurrentServeSide(activeS);
         const hadManualOverride = hasActiveServeOverride(activeS);
+        const activeMapBefore = getActiveCourtMap(activeS, prevRot);
+        const snapFront = formatOffenseLine([activeMapBefore[4], activeMapBefore[3], activeMapBefore[2]].filter(Boolean));
+        const snapBack = formatOffenseLine([activeMapBefore[5], activeMapBefore[6], activeMapBefore[1]].filter(Boolean));
         const ev = {
           id: makeId(),
           timestamp: new Date().toISOString(),
@@ -2448,7 +2479,9 @@
           playerName: playerNumber === 'Team' ? '' : getPlayerName(playerNumber),
           statType,
           zone: zone || '',
-          outcome
+          outcome,
+          frontRow: snapFront,
+          backRow: snapBack
         };
         const isOur = isScoringOurPoint(ev);
         const isOpp = isScoringOppPoint(ev);
@@ -2574,11 +2607,17 @@
       }
 
 
-      // ---------- Front-Row Offense Line Helpers ----------
+      // ---------- Front-Row & Back-Row Lineup Chemistry Helpers ----------
       function getFrontRowPlayersFromLineups(lineupsObj, setNum, rotation) {
         if (!lineupsObj) return [];
         const cm = getActiveCourtMapFromLineups(lineupsObj, Number(setNum) || 1, Number(rotation) || 1);
         return [cm[4], cm[3], cm[2]].filter(Boolean);
+      }
+
+      function getBackRowPlayersFromLineups(lineupsObj, setNum, rotation) {
+        if (!lineupsObj) return [];
+        const cm = getActiveCourtMapFromLineups(lineupsObj, Number(setNum) || 1, Number(rotation) || 1);
+        return [cm[5], cm[6], cm[1]].filter(Boolean);
       }
 
       function getFrontRowForEvent(ev) {
@@ -2589,6 +2628,189 @@
         } catch (e) {
           return [];
         }
+      }
+
+      function getBackRowForEvent(ev) {
+        if (!ev) return [];
+        try {
+          const evLineups = getLineupsForEvent(ev);
+          return getBackRowPlayersFromLineups(evLineups, Number(ev.set) || 1, Number(ev.rotation) || 1);
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function parseLineupTokens(str) {
+        if (!str || typeof str !== 'string') return [];
+        const seen = new Set();
+        const out = [];
+        str.split(',').forEach(part => {
+          const clean = part.trim();
+          if (clean && !seen.has(clean)) {
+            seen.add(clean);
+            out.push(clean);
+          }
+        });
+        return out;
+      }
+
+      function sortLineupTokensCanonical(tokens) {
+        return tokens.slice().sort((a, b) => {
+          const ma = a.match(/^#(\d+)/);
+          const mb = b.match(/^#(\d+)/);
+          if (ma && mb && Number(ma[1]) !== Number(mb[1])) return Number(ma[1]) - Number(mb[1]);
+          return a.localeCompare(b);
+        });
+      }
+
+      function getEventRowTokens(ev, which) {
+        if (!ev) return [];
+        const raw = which === 'back' ? ev.backRow : ev.frontRow;
+        const parsed = parseLineupTokens(raw);
+        if (parsed.length > 0) return parsed;
+        const nums = which === 'back' ? getBackRowForEvent(ev) : getFrontRowForEvent(ev);
+        return nums.map(n => formatPlayerShort(n)).filter(Boolean);
+      }
+
+      function makeCombos(tokens, k) {
+        const sorted = sortLineupTokensCanonical(tokens);
+        if (sorted.length < k) return [];
+        if (k === 2) {
+          const res = [];
+          for (let i = 0; i < sorted.length; i++) {
+            for (let j = i + 1; j < sorted.length; j++) {
+              res.push([sorted[i], sorted[j]]);
+            }
+          }
+          return res;
+        }
+        if (k === 3) {
+          const res = [];
+          for (let i = 0; i < sorted.length; i++) {
+            for (let j = i + 1; j < sorted.length; j++) {
+              for (let m = j + 1; m < sorted.length; m++) {
+                res.push([sorted[i], sorted[j], sorted[m]]);
+              }
+            }
+          }
+          return res;
+        }
+        return [];
+      }
+
+      function computeLineupChemistry(events) {
+        const buckets = {
+          frontPairs: new Map(),
+          frontLines: new Map(),
+          backPairs: new Map(),
+          backLines: new Map()
+        };
+        let trackedRallies = 0;
+
+        function bump(map, combo, sep, ev, isOur, isOpp, isIntoBlk) {
+          const key = combo.join(' || ');
+          let rec = map.get(key);
+          if (!rec) {
+            rec = {
+              key,
+              players: combo,
+              label: combo.join(sep),
+              rallies: 0,
+              ourPts: 0,
+              oppPts: 0,
+              attackPts: 0,
+              blockPts: 0,
+              aces: 0,
+              intoBlk: 0,
+              badPass: 0,
+              noCov: 0,
+              ptConceded: 0,
+              unfErr: 0
+            };
+            map.set(key, rec);
+          }
+          if (isOur) {
+            rec.rallies += 1;
+            rec.ourPts += 1;
+            if (ev.statType === 'Attack' && ev.outcome === 'Success') rec.attackPts += 1;
+            else if (ev.statType === 'Block' && (ev.outcome === 'Kill' || ev.outcome === 'Success')) rec.blockPts += 1;
+            else if (ev.statType === 'Serve' && ev.outcome === 'Ace') rec.aces += 1;
+          } else if (isOpp) {
+            rec.rallies += 1;
+            rec.oppPts += 1;
+            if (ev.statType === 'Bad Pass') rec.badPass += 1;
+            else if (ev.statType === 'No Coverage') rec.noCov += 1;
+            else if (ev.statType === 'Point Conceded') rec.ptConceded += 1;
+            else if (ev.statType === 'Unforced Error') rec.unfErr += 1;
+          } else if (isIntoBlk) {
+            rec.intoBlk += 1;
+          }
+        }
+
+        (events || []).forEach(ev => {
+          if (!ev || ev.statType === 'Substitution') return;
+          const isOur = isScoringOurPoint(ev);
+          const isOpp = isScoringOppPoint(ev);
+          const isIntoBlk = ev.statType === 'Attack' && (ev.outcome === 'Blocked' || ev.zone === 'Blocked');
+          if (!isOur && !isOpp && !isIntoBlk) return;
+
+          const fTokens = getEventRowTokens(ev, 'front');
+          const bTokens = getEventRowTokens(ev, 'back');
+          if ((isOur || isOpp) && (fTokens.length >= 2 || bTokens.length >= 2)) {
+            trackedRallies += 1;
+          }
+          if (fTokens.length >= 2) {
+            makeCombos(fTokens, 2).forEach(c => bump(buckets.frontPairs, c, ' + ', ev, isOur, isOpp, isIntoBlk));
+          }
+          if (fTokens.length >= 3) {
+            makeCombos(fTokens, 3).forEach(c => bump(buckets.frontLines, c, ' · ', ev, isOur, isOpp, isIntoBlk));
+          }
+          if (isOur || isOpp) {
+            if (bTokens.length >= 2) {
+              makeCombos(bTokens, 2).forEach(c => bump(buckets.backPairs, c, ' + ', ev, isOur, isOpp, false));
+            }
+            if (bTokens.length >= 3) {
+              makeCombos(bTokens, 3).forEach(c => bump(buckets.backLines, c, ' · ', ev, isOur, isOpp, false));
+            }
+          }
+        });
+
+        function finalize(map, mode) {
+          const list = Array.from(map.values())
+            .filter(r => r.rallies > 0)
+            .map(r => Object.assign({}, r, {
+              diff: r.ourPts - r.oppPts,
+              winPct: pctNum(r.ourPts, r.rallies),
+              lossPct: pctNum(r.oppPts, r.rallies),
+              defBreakdowns: r.badPass + r.noCov
+            }));
+          const hasMulti = list.some(r => r.rallies >= 2);
+          if (mode === 'front') {
+            list.sort((a, b) => {
+              if (hasMulti && (a.rallies >= 2) !== (b.rallies >= 2)) return a.rallies >= 2 ? -1 : 1;
+              if (b.diff !== a.diff) return b.diff - a.diff;
+              if (b.winPct !== a.winPct) return b.winPct - a.winPct;
+              return b.rallies - a.rallies;
+            });
+          } else {
+            list.sort((a, b) => {
+              if (hasMulti && (a.rallies >= 2) !== (b.rallies >= 2)) return a.rallies >= 2 ? -1 : 1;
+              if (a.lossPct !== b.lossPct) return a.lossPct - b.lossPct;
+              if (b.diff !== a.diff) return b.diff - a.diff;
+              if (a.defBreakdowns !== b.defBreakdowns) return a.defBreakdowns - b.defBreakdowns;
+              return b.rallies - a.rallies;
+            });
+          }
+          return list;
+        }
+
+        return {
+          trackedRallies,
+          frontPairs: finalize(buckets.frontPairs, 'front'),
+          frontLines: finalize(buckets.frontLines, 'front'),
+          backPairs: finalize(buckets.backPairs, 'back'),
+          backLines: finalize(buckets.backLines, 'back')
+        };
       }
 
       function formatOffenseLine(nums) {
@@ -3050,9 +3272,9 @@
         return { headers, rows };
       }
 
-      // 10-column Google Sheet Match Log export
+      // 12-column Google Sheet Match Log export (A:J core stats + K:L optional Front/Back Row lineups)
       function buildMatchLogExport(events) {
-        const headers = ['Date', 'Match / Opponent', 'Tier', 'Set', 'Rotation', 'Player #', 'Player Name', 'Stat Type', 'Zone / Placement', 'Outcome'];
+        const headers = ['Date', 'Match / Opponent', 'Tier', 'Set', 'Rotation', 'Player #', 'Player Name', 'Stat Type', 'Zone / Placement', 'Outcome', 'Front Row (Z4·Z3·Z2)', 'Back Row (Z5·Z6·Z1)'];
         const rows = events.map(e => [
           e.date,
           e.match,
@@ -3063,7 +3285,9 @@
           e.player === 'Team' ? '' : (e.playerName || getPlayerName(e.player)),
           e.statType,
           e.zone || '',
-          e.outcome
+          e.outcome,
+          e.frontRow || formatOffenseLine(getFrontRowForEvent(e)),
+          e.backRow || formatOffenseLine(getBackRowForEvent(e))
         ]);
         return { headers, rows };
       }
@@ -4155,6 +4379,18 @@
             plainPoints.push(`Stuck Receiving: R${w.rot} — ${w.run} in a row without side-out${recFrontPlain}`);
           }
 
+          const chem = computeLineupChemistry(events);
+          if (chem.frontPairs.length > 0) {
+            const topF = chem.frontPairs[0];
+            htmlPoints.push(`<strong>Top Front-Row Pair (Offense):</strong> <span class="text-emerald-800 font-semibold">${escapeHtml(topF.label)}</span> went <strong>${topF.ourPts}-${topF.oppPts}</strong> (${topF.diff > 0 ? '+' + topF.diff : topF.diff}, ${topF.winPct}% win across ${topF.rallies} rallies).`);
+            plainPoints.push(`Top Front-Row Pair: ${topF.label} (${topF.ourPts}-${topF.oppPts}, ${topF.diff > 0 ? '+' + topF.diff : topF.diff}, ${topF.winPct}% win)`);
+          }
+          if (chem.backPairs.length > 0) {
+            const topB = chem.backPairs[0];
+            htmlPoints.push(`<strong>Steadiest Back-Row Pair (Fewest Pts Lost):</strong> <span class="text-sky-800 font-semibold">${escapeHtml(topB.label)}</span> lost only <strong>${topB.lossPct}%</strong> of rallies (${topB.oppPts}/${topB.rallies}, ${topB.defBreakdowns} BP/NC).`);
+            plainPoints.push(`Steadiest Back-Row Pair: ${topB.label} (${topB.lossPct}% pts lost, ${topB.oppPts}/${topB.rallies}, ${topB.defBreakdowns} BP/NC)`);
+          }
+
           const totalSubs = events.filter(e => e.statType === 'Substitution').length;
           if (totalSubs > 0) {
             htmlPoints.push(`<strong>Substitutions:</strong> <strong>${totalSubs}</strong> substitution${totalSubs === 1 ? '' : 's'} logged in this view.`);
@@ -4213,6 +4449,248 @@
         }
       }
 
+      function renderLineupChemistry(events) {
+        const mode = state.chemistryMode === 'lines' ? 'lines' : 'pairs';
+        const btnPairs = document.getElementById('chemModePairsBtn');
+        const btnLines = document.getElementById('chemModeLinesBtn');
+        if (btnPairs && btnLines) {
+          btnPairs.className = 'tap-btn px-2.5 py-1 rounded-lg text-[11px] font-bold ' +
+            (mode === 'pairs' ? 'bg-navy-900 text-white shadow-sm' : 'text-slate-600 hover:text-navy-900');
+          btnLines.className = 'tap-btn px-2.5 py-1 rounded-lg text-[11px] font-bold ' +
+            (mode === 'lines' ? 'bg-navy-900 text-white shadow-sm' : 'text-slate-600 hover:text-navy-900');
+        }
+
+        const chem = computeLineupChemistry(events);
+        const frontList = mode === 'lines' ? chem.frontLines : chem.frontPairs;
+        const backList = mode === 'lines' ? chem.backLines : chem.backPairs;
+        const hiEl = document.getElementById('chemistryHighlights');
+        const contentEl = document.getElementById('chemistryContent');
+        if (!contentEl) return;
+
+        if (frontList.length === 0 && backList.length === 0) {
+          if (hiEl) { hiEl.classList.add('hidden'); hiEl.innerHTML = ''; }
+          contentEl.innerHTML = `
+            <div class="lg:col-span-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs text-slate-600">
+              No Front/Back lineup combos yet in this scope. Set your starting 6 in the <strong>Court</strong> tab (or sync a match with <code class="bg-white border border-slate-200 px-1 rounded">K:L</code> lineup columns) and log rallies to see who scores best up front and who loses the fewest points in the back row.
+            </div>
+          `;
+          return;
+        }
+
+        if (hiEl) {
+          const cards = [];
+          if (frontList.length > 0) {
+            const topF = frontList[0];
+            cards.push(`
+              <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Top Front-Row ${mode === 'lines' ? 'Line' : 'Pair'}</div>
+                  <div class="text-xs font-bold text-navy-900 truncate">${escapeHtml(topF.label)}</div>
+                </div>
+                <div class="text-right shrink-0 tabular-nums">
+                  <div class="text-sm font-extrabold text-emerald-700">${topF.diff > 0 ? '+' + topF.diff : topF.diff} (${topF.winPct}%)</div>
+                  <div class="text-[10px] font-semibold text-emerald-900/70">${topF.ourPts}-${topF.oppPts} · ${topF.attackPts + topF.blockPts} Atk+Blk</div>
+                </div>
+              </div>
+            `);
+          }
+          if (backList.length > 0) {
+            const topB = backList[0];
+            cards.push(`
+              <div class="rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800">Lowest Pts Lost (Back Row ${mode === 'lines' ? 'Line' : 'Pair'})</div>
+                  <div class="text-xs font-bold text-navy-900 truncate">${escapeHtml(topB.label)}</div>
+                </div>
+                <div class="text-right shrink-0 tabular-nums">
+                  <div class="text-sm font-extrabold text-sky-800">${topB.lossPct}% lost</div>
+                  <div class="text-[10px] font-semibold text-sky-900/70">${topB.oppPts}/${topB.rallies} rallies · ${topB.defBreakdowns} BP/NC</div>
+                </div>
+              </div>
+            `);
+          }
+          hiEl.innerHTML = cards.join('');
+          hiEl.classList.toggle('hidden', cards.length === 0);
+        }
+
+        const maxRows = 10;
+        const frontRowsHtml = frontList.slice(0, maxRows).map((r, idx) => `
+          <tr class="border-t border-slate-100 ${idx === 0 ? 'bg-emerald-50/40' : ''}">
+            <td class="py-1.5 px-2 font-bold text-navy-900">
+              ${escapeHtml(r.label)}
+              ${r.rallies === 1 ? '<span class="ml-1 text-[9px] font-semibold text-slate-400">(1 rally)</span>' : ''}
+            </td>
+            <td class="py-1.5 px-1.5 text-center text-slate-600">${r.rallies}</td>
+            <td class="py-1.5 px-1.5 text-center font-semibold text-slate-800">${r.ourPts}-${r.oppPts}</td>
+            <td class="py-1.5 px-1.5 text-center font-extrabold ${r.diff > 0 ? 'text-emerald-700' : r.diff < 0 ? 'text-rose-600' : 'text-slate-500'}">${r.diff > 0 ? '+' + r.diff : r.diff}</td>
+            <td class="py-1.5 px-1.5 text-center text-aqua-700 font-bold" title="Attack Pts (${r.attackPts}) + Block Kills (${r.blockPts})${r.intoBlk ? ' · Into Blk: ' + r.intoBlk : ''}">${r.attackPts + r.blockPts}</td>
+            <td class="py-1.5 px-2 text-center font-bold ${r.winPct >= 55 ? 'text-emerald-700' : r.winPct < 45 ? 'text-rose-600' : 'text-slate-700'}">${r.winPct}%</td>
+          </tr>
+        `).join('');
+
+        const backRowsHtml = backList.slice(0, maxRows).map((r, idx) => `
+          <tr class="border-t border-slate-100 ${idx === 0 ? 'bg-sky-50/50' : ''}">
+            <td class="py-1.5 px-2 font-bold text-navy-900">
+              ${escapeHtml(r.label)}
+              ${r.rallies === 1 ? '<span class="ml-1 text-[9px] font-semibold text-slate-400">(1 rally)</span>' : ''}
+            </td>
+            <td class="py-1.5 px-1.5 text-center text-slate-600">${r.rallies}</td>
+            <td class="py-1.5 px-1.5 text-center font-semibold text-rose-700">${r.oppPts}</td>
+            <td class="py-1.5 px-1.5 text-center font-extrabold ${r.lossPct <= 40 ? 'text-emerald-700' : r.lossPct >= 60 ? 'text-rose-600' : 'text-slate-700'}">${r.lossPct}%</td>
+            <td class="py-1.5 px-1.5 text-center text-orange-700 font-semibold" title="Bad Pass (${r.badPass}) + No Coverage (${r.noCov})">${r.defBreakdowns}</td>
+            <td class="py-1.5 px-2 text-center font-bold ${r.diff > 0 ? 'text-emerald-700' : r.diff < 0 ? 'text-rose-600' : 'text-slate-500'}">${r.diff > 0 ? '+' + r.diff : r.diff}</td>
+          </tr>
+        `).join('');
+
+        contentEl.innerHTML = `
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="bg-emerald-50/70 border-b border-emerald-200 px-3 py-2 flex items-center justify-between">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900">Front Row Offense (Z4·Z3·Z2)</span>
+              <span class="text-[10px] font-semibold text-emerald-800/80">Sorted by best +/-</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-[11px] border-collapse tabular-nums">
+                <thead class="bg-slate-50 text-slate-600 font-bold">
+                  <tr>
+                    <th class="py-1.5 px-2 text-left">${mode === 'lines' ? 'Front Line (3)' : 'Front Pair (2)'}</th>
+                    <th class="py-1.5 px-1.5 text-center">Rallies</th>
+                    <th class="py-1.5 px-1.5 text-center">W-L</th>
+                    <th class="py-1.5 px-1.5 text-center">Diff</th>
+                    <th class="py-1.5 px-1.5 text-center" title="Attack Points + Kill Blocks">Atk+Blk</th>
+                    <th class="py-1.5 px-2 text-center">Win %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${frontRowsHtml || '<tr><td colspan="6" class="py-3 px-2 text-center text-slate-400">Need at least 3 front-row players set for Full Line view.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="bg-sky-50/70 border-b border-sky-200 px-3 py-2 flex items-center justify-between">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-900">Back Row Defense (Z5·Z6·Z1)</span>
+              <span class="text-[10px] font-semibold text-sky-800/80">Sorted by fewest pts lost</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-[11px] border-collapse tabular-nums">
+                <thead class="bg-slate-50 text-slate-600 font-bold">
+                  <tr>
+                    <th class="py-1.5 px-2 text-left">${mode === 'lines' ? 'Back Line (3)' : 'Back Pair (2)'}</th>
+                    <th class="py-1.5 px-1.5 text-center">Rallies</th>
+                    <th class="py-1.5 px-1.5 text-center">Pts Lost</th>
+                    <th class="py-1.5 px-1.5 text-center">Lose %</th>
+                    <th class="py-1.5 px-1.5 text-center" title="Bad Pass + No Coverage errors">BP+NC</th>
+                    <th class="py-1.5 px-2 text-center">Diff</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${backRowsHtml || '<tr><td colspan="6" class="py-3 px-2 text-center text-slate-400">Need at least 3 back-row players set for Full Line view.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      function buildAiAnalysisPrompt(scope) {
+        const info = computeCoachingInsights(scope);
+        const { title, subtitle, events, sum, rotMap, scopeStreaks } = info;
+        const chem = computeLineupChemistry(events);
+        const pStats = computePlayerStats(events);
+
+        const lines = [
+          `You are an experienced catchball coach analyzing match data for: ${title}`,
+          `Scope: ${subtitle}`,
+          '',
+          'Please answer these coaching questions concisely with concrete player names and numbers:',
+          '1. Front-Row Chemistry: Which 2-player and 3-player front-row combinations (Z4-Z3-Z2) generate the most points and highest win %, and which combinations get stuck?',
+          '2. Back-Row Defense: Which back-row combinations (Z5-Z6-Z1, including Libero) lose the fewest points and minimize Bad Pass / No Coverage breakdowns?',
+          '3. Losing Fewer Points: Where are we bleeding the most points (specific rotations, receive droughts, error types) and what starting 6 or rotation tweaks should we try next game?',
+          '',
+          '=== TEAM SUMMARY ===',
+          `Score: ${sum.ourPts}-${sum.oppPts} | Spikes: ${sum.centerS + sum.lineS}/${sum.centerF + sum.lineF} (Kill ${sum.killPct}%, Into Blk ${sum.intoBlock})`,
+          `Placement: Center ${sum.centerPct}% (${sum.centerS}/${sum.centerS + sum.centerF}) | Line ${sum.linePct}% (${sum.lineS}/${sum.lineS + sum.lineF})`,
+          `Earned vs Given: ${sum.earnedPts} earned (Atk ${sum.attackPts}, Blk ${sum.blockKill}, Aces ${sum.aces}) vs ${sum.givenPts} given (Unf Err ${sum.unfErr}, Bad Srv ${sum.serveF}, Bad Pass ${sum.badPass}, No Cov ${sum.noCoverage})`,
+          `Blocks K/S/I: ${sum.blockKill}/${sum.blockSoft}/${sum.blockIneff} | Pt Conceded: ${sum.ptConceded} | Opp Err: ${sum.oppErr}`
+        ];
+
+        if (scopeStreaks.bestOverall && scopeStreaks.bestOverall.run > 0) {
+          const b = scopeStreaks.bestOverall;
+          const bFront = b.frontRow && b.frontRow.length ? formatOffenseLine(b.frontRow) : '';
+          lines.push(`Best Serve Run: #${b.player}${b.name ? ' ' + b.name : ''} (${b.run} in a row, R${b.rot}${bFront ? ', Front: ' + bFront : ''})`);
+        }
+        if (scopeStreaks.worstReceiveOverall && scopeStreaks.worstReceiveOverall.run > 0) {
+          const w = scopeStreaks.worstReceiveOverall;
+          const wFront = w.frontRow && w.frontRow.length ? formatOffenseLine(w.frontRow) : '';
+          lines.push(`Longest Receive Drought: R${w.rot} (${w.run} straight pts lost without side-out${wFront ? ', Front: ' + wFront : ''})`);
+        }
+
+        lines.push('', '=== ROTATIONS (R1-R6) ===');
+        for (let r = 1; r <= 6; r++) {
+          const x = rotMap[r];
+          if (x.ourTotal === 0 && x.oppTotal === 0) continue;
+          const diff = x.ourTotal - x.oppTotal;
+          const off = getOffenseLineForRotation(scope, 'all', r, events);
+          lines.push(`R${r}: ${x.ourTotal}-${x.oppTotal} (${diff > 0 ? '+' + diff : diff}) | Atk ${x.attackPts} Blk ${x.blockPts} Ace ${x.aces} | Unf ${x.unfErr} BSrv ${x.badServe} BP ${x.badPass} NC ${x.noCoverage} | ServeRun ${x.bestServeRun || 0} Stuck ${x.worstReceiveRun || 0}${off.label ? ' | Front: ' + off.label : ''}`);
+        }
+
+        if (chem.frontPairs.length > 0) {
+          lines.push('', '=== FRONT-ROW CHEMISTRY — PAIRS (Z4·Z3·Z2) ===');
+          chem.frontPairs.slice(0, 10).forEach(c => {
+            lines.push(`- ${c.label}: ${c.ourPts}-${c.oppPts} (${c.diff > 0 ? '+' + c.diff : c.diff}, ${c.winPct}% win, ${c.rallies} rallies, Atk+Blk ${c.attackPts + c.blockPts}, IntoBlk ${c.intoBlk})`);
+          });
+        }
+        if (chem.frontLines.length > 0) {
+          lines.push('', '=== FRONT-ROW CHEMISTRY — FULL LINES (3) ===');
+          chem.frontLines.slice(0, 8).forEach(c => {
+            lines.push(`- ${c.label}: ${c.ourPts}-${c.oppPts} (${c.diff > 0 ? '+' + c.diff : c.diff}, ${c.winPct}% win, ${c.rallies} rallies, Atk+Blk ${c.attackPts + c.blockPts})`);
+          });
+        }
+        if (chem.backPairs.length > 0) {
+          lines.push('', '=== BACK-ROW DEFENSE — PAIRS (Z5·Z6·Z1, Fewest Pts Lost) ===');
+          chem.backPairs.slice(0, 10).forEach(c => {
+            lines.push(`- ${c.label}: Lost ${c.oppPts}/${c.rallies} (${c.lossPct}% lost, diff ${c.diff > 0 ? '+' + c.diff : c.diff}, BP ${c.badPass}, NC ${c.noCov}, PtCon ${c.ptConceded})`);
+          });
+        }
+        if (chem.backLines.length > 0) {
+          lines.push('', '=== BACK-ROW DEFENSE — FULL LINES (3, Fewest Pts Lost) ===');
+          chem.backLines.slice(0, 8).forEach(c => {
+            lines.push(`- ${c.label}: Lost ${c.oppPts}/${c.rallies} (${c.lossPct}% lost, diff ${c.diff > 0 ? '+' + c.diff : c.diff}, BP ${c.badPass}, NC ${c.noCov})`);
+          });
+        }
+
+        const activePlayers = pStats.filter(p => (p.attacks + p.blockKill + p.blockSoft + p.blockIneff + p.serveOk + p.serveFail + p.unfErr + p.badPass + p.noCoverage) > 0);
+        if (activePlayers.length > 0) {
+          lines.push('', '=== PLAYER STATS ===');
+          activePlayers.forEach(p => {
+            const sf = `${p.centerS + p.lineS}/${p.centerF + p.lineF}`;
+            const kp = pct(p.centerS + p.lineS, p.centerS + p.centerF + p.lineS + p.lineF);
+            lines.push(`- #${p.number} ${p.name || ''}: Spikes ${sf} (${kp}, Share ${p.attackShare}%, IntoBlk ${p.intoBlock}) | Blk K/S/I ${p.blockKill}/${p.blockSoft}/${p.blockIneff} | Ace/BSrv ${p.serveOk}/${p.serveFail} | Unf ${p.unfErr} BP ${p.badPass} NC ${p.noCoverage} | BestRun ${p.bestServeRun || 0} | Net ${p.netImpact > 0 ? '+' + p.netImpact : p.netImpact}`);
+          });
+        }
+
+        return lines.join('\n');
+      }
+
+      function copyAiAnalysisPrompt() {
+        const scopeSel = document.getElementById('trendsScopeSelect');
+        const scope = (scopeSel && scopeSel.value) || state.reviewScope || 'current';
+        const events = getEventsForScope(scope);
+        if (!events.length) {
+          showToast('Log at least 1 event before copying for AI', 'error');
+          return;
+        }
+        const promptText = buildAiAnalysisPrompt(scope);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(promptText).then(() => {
+            showToast('Copied AI prompt — paste into Gemini, ChatGPT, or Claude!', 'success');
+          }).catch(() => fallbackCopy(promptText, 'AI Analysis Prompt'));
+        } else {
+          fallbackCopy(promptText, 'AI Analysis Prompt');
+        }
+      }
+
       function renderTrendsTab() {
         const scopeSel = document.getElementById('trendsScopeSelect');
         populateScopeSelect(scopeSel, state.reviewScope);
@@ -4257,6 +4735,8 @@
         document.getElementById('coachTalkingPoints').innerHTML = htmlPoints.map(t => `
           <li class="bg-ice-50 border border-ice-200 rounded-xl p-3 text-slate-800">${t}</li>
         `).join('');
+
+        renderLineupChemistry(events);
 
         // Set 1 vs Set 2 vs Set 3 comparison
         const setCardsHtml = [1, 2, 3].map(s => {
@@ -4755,6 +5235,13 @@
         state.deepDivePlayer = e.target.value; saveState(); renderTrendsTab();
       });
       document.getElementById('shareInsightsBtn').addEventListener('click', shareCoachingInsights);
+      document.getElementById('copyAiPromptBtn').addEventListener('click', copyAiAnalysisPrompt);
+      document.getElementById('chemModePairsBtn').addEventListener('click', () => {
+        state.chemistryMode = 'pairs'; saveState(); renderTrendsTab();
+      });
+      document.getElementById('chemModeLinesBtn').addEventListener('click', () => {
+        state.chemistryMode = 'lines'; saveState(); renderTrendsTab();
+      });
       document.getElementById('huddleToggleBtn').addEventListener('click', () => {
         state.huddleMode = !state.huddleMode; saveState(); renderAll();
       });

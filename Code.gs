@@ -5,7 +5,7 @@
  * Tabs read/written automatically:
  *   - Roster    (A1:D -> Player #, Player Name, Team, Active)
  *   - Matches   (A1:K -> Date, Time, Opponent, Tier, S1 Us, S1 Opp, S2 Us, S2 Opp, S3 Us, S3 Opp, Result Note)
- *   - Match Log (A4:J4 headers, data starts at row 5)
+ *   - Match Log (A4:L4 headers, data starts at row 5; K:L optional Front/Back Row lineups)
  *
  * Deploy via: Extensions -> Apps Script -> Deploy -> New deployment
  *   Type: Web app | Execute as: Me | Who has access: Anyone
@@ -15,10 +15,31 @@ const SHEET_LOG = 'Match Log';
 const SHEET_ROSTER = 'Roster';
 const SHEET_MATCHES = 'Matches';
 const LOG_START_ROW = 5;
-const LOG_COLS = 10;
+const LOG_COLS = 12;
+const LOG_LINEUP_HEADERS = ['Front Row (Z4·Z3·Z2)', 'Back Row (Z5·Z6·Z1)'];
 
 function getSpreadsheet_() {
   return SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function hasLegacyLegendInL_(sh) {
+  if (!sh) return false;
+  const hdr = sh.getRange(4, 11, 1, 2).getValues()[0];
+  return String(hdr[0] || '').trim() === '' && String(hdr[1] || '').trim() === 'Stat Type';
+}
+
+function ensureLineupColumns_(sh) {
+  if (!sh) return;
+  if (hasLegacyLegendInL_(sh)) {
+    sh.insertColumnsBefore(11, 2);
+  }
+  const hdr = sh.getRange(4, 11, 1, 2).getValues()[0];
+  if (!String(hdr[0] || '').trim() || !String(hdr[1] || '').trim()) {
+    try {
+      sh.getRange(4, 10, 1, 1).copyTo(sh.getRange(4, 11, 1, 2), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    } catch (e) {}
+    sh.getRange(4, 11, 1, 2).setValues([LOG_LINEUP_HEADERS]);
+  }
 }
 
 function normalizeDateCell_(val) {
@@ -132,11 +153,12 @@ function readLogEvents_(ss) {
   const lastRow = sh.getLastRow();
   if (lastRow < LOG_START_ROW) return [];
   const count = lastRow - LOG_START_ROW + 1;
-  const values = sh.getRange(LOG_START_ROW, 1, count, LOG_COLS).getValues();
+  const colsToRead = hasLegacyLegendInL_(sh) ? 10 : LOG_COLS;
+  const values = sh.getRange(LOG_START_ROW, 1, count, colsToRead).getValues();
   const events = [];
   for (let i = 0; i < values.length; i++) {
     const r = values[i];
-    const isBlank = r.every(function (c) { return String(c || '').trim() === ''; });
+    const isBlank = r.slice(0, 10).every(function (c) { return String(c || '').trim() === ''; });
     if (isBlank) continue;
     const matchStr = String(r[1] || '').trim();
     if (matchStr.indexOf('EXAMPLE') === 0) continue;
@@ -151,7 +173,9 @@ function readLogEvents_(ss) {
       playerName: String(r[6] || '').trim(),
       statType: String(r[7] || '').trim(),
       zone: String(r[8] || '').trim(),
-      outcome: String(r[9] || '').trim()
+      outcome: String(r[9] || '').trim(),
+      frontRow: colsToRead >= 11 ? String(r[10] || '').trim() : '',
+      backRow: colsToRead >= 12 ? String(r[11] || '').trim() : ''
     });
   }
   return events;
@@ -251,6 +275,7 @@ function doPost(e) {
     // Default: replace_match / append on Match Log
     const sheet = ss.getSheetByName(SHEET_LOG);
     if (!sheet) throw new Error('Sheet "' + SHEET_LOG + '" not found.');
+    ensureLineupColumns_(sheet);
     const incomingRows = Array.isArray(payload.rows) ? payload.rows : [];
     const cleanRows = incomingRows.map(function (r) {
       const arr = Array.isArray(r) ? r.slice(0, LOG_COLS) : [];
@@ -272,7 +297,7 @@ function doPost(e) {
         const kept = [];
         for (let i = 0; i < values.length; i++) {
           const row = values[i];
-          const isBlank = row.every(function (c) { return String(c || '').trim() === ''; });
+          const isBlank = row.slice(0, 10).every(function (c) { return String(c || '').trim() === ''; });
           if (isBlank) continue;
           if (normalizeDateCell_(row[0]) === targetDate && String(row[1] || '').trim() === targetMatch) {
             deleted++;
