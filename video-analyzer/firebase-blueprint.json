@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "TeamConfig": {
+      "title": "TeamConfig",
+      "description": "Saved per-coach Catchball roster, starting lineup, Libero number, visual hints, and connected Google Sheet Apps Script URL.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated owner UID matching the document ID.",
+          "maxLength": 128
+        },
+        "teamName": {
+          "type": "string",
+          "description": "Optional team name.",
+          "maxLength": 80
+        },
+        "sheetExecUrl": {
+          "type": "string",
+          "description": "Optional Apps Script Web App /exec URL for syncing stats to Google Sheets.",
+          "maxLength": 512
+        },
+        "rosterText": {
+          "type": "string",
+          "description": "Newline-separated roster entries with optional visual hints.",
+          "maxLength": 4000
+        },
+        "startingLineup": {
+          "type": "object",
+          "description": "Map of starting zones 1..6 to jersey numbers."
+        },
+        "liberoNumber": {
+          "type": "string",
+          "description": "Optional Libero jersey number.",
+          "maxLength": 16
+        },
+        "visualHints": {
+          "type": "string",
+          "description": "Optional coaching notes to help identify players in video.",
+          "maxLength": 1500
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last save.",
+          "maxLength": 64
+        }
+      },
+      "required": ["ownerId", "updatedAt"]
+    },
+    "VideoJob": {
+      "title": "VideoJob",
+      "description": "Server-managed video analysis job containing match metadata, processing status, summary, and timestamped Catchball rally events.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated owner UID.",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "description": "Job status: downloading, analyzing, ready, or failed.",
+          "maxLength": 32
+        },
+        "matchName": {
+          "type": "string",
+          "description": "Opponent or match name.",
+          "maxLength": 120
+        },
+        "matchDate": {
+          "type": "string",
+          "description": "Match date YYYY-MM-DD.",
+          "maxLength": 32
+        },
+        "tier": {
+          "type": "string",
+          "description": "Match tier.",
+          "maxLength": 32
+        },
+        "setNumber": {
+          "type": "number",
+          "description": "Set number (1-3)."
+        },
+        "videoFilename": {
+          "type": "string",
+          "description": "Original video filename.",
+          "maxLength": 240
+        },
+        "model": {
+          "type": "string",
+          "description": "Model used for analysis.",
+          "maxLength": 64
+        },
+        "coachSummary": {
+          "type": "string",
+          "description": "Short coaching summary of the set.",
+          "maxLength": 2000
+        },
+        "errorMessage": {
+          "type": "string",
+          "description": "Error detail if failed.",
+          "maxLength": 1000
+        },
+        "events": {
+          "type": "array",
+          "description": "Timestamped 12-column Catchball Match Log rally events."
+        },
+        "summary": {
+          "type": "object",
+          "description": "Computed score and confidence counts."
+        },
+        "syncedAt": {
+          "type": "string",
+          "description": "ISO timestamp when synced to Google Sheet.",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO creation timestamp.",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO update timestamp.",
+          "maxLength": 64
+        }
+      },
+      "required": ["ownerId", "status", "matchName", "matchDate", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/teamConfigs/{userId}": {
+      "schema": "TeamConfig",
+      "description": "Per-coach saved roster, starting lineup, and Catchball Sheet sync URL."
+    },
+    "/videoJobs/{jobId}": {
+      "schema": "VideoJob",
+      "description": "Server-owned video analysis jobs and editable draft Catchball Match Log rallies."
+    }
+  }
+}
