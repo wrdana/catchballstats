@@ -15,6 +15,24 @@ import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
+import {
+  ALLOWED_STAT_TYPES,
+  applyDeterministicLineups,
+  buildOverlappingWindows,
+  deduplicateWindowEvents,
+  formatMMSS,
+  formatRowPlayers,
+  getActiveCourtMapForRotation,
+  isScoringOppPoint,
+  isScoringOurPoint,
+  orchestrateWindowAnalysis,
+  parseMediaEndError,
+  parseRosterText,
+  parseTimestampSec,
+  sanitizeEvents,
+  summarizeEvents
+} from './pipeline.js';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -39,19 +57,6 @@ const genai = new GoogleGenAI({ vertexai: true, project: PROJECT_ID, location: V
 
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 const ALLOWED_MODELS = new Set(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
-const ALLOWED_STAT_TYPES = new Set([
-  'Attack',
-  'Block',
-  'Serve',
-  'Unforced Error',
-  'Bad Pass',
-  'No Coverage',
-  'Touch Out',
-  'Opponent Error',
-  'Point Conceded',
-  'Unknown',
-  'Substitution'
-]);
 const PHOTOS_API_BASE = 'https://photospicker.googleapis.com/v1';
 
 const app = express();
@@ -105,7 +110,7 @@ function probeVideoDurationFromUrl(localUrl) {
     const timer = setTimeout(() => {
       try { proc.kill('SIGKILL'); } catch {}
       resolve(0);
-    }, 15000);
+    }, 30000);
     proc.stderr.on('data', (chunk) => {
       stderr += chunk.toString('utf8');
       if (stderr.length > 32768) stderr = stderr.slice(-16384);
@@ -155,356 +160,6 @@ async function requireAuth(req, res, next) {
   } catch (err) {
     return res.status(401).json({ error: 'Invalid or expired sign-in session. Please sign in again.' });
   }
-}
-
-function isScoringOurPoint(ev) {
-  if (!ev) return false;
-  if (ev.statType === 'Attack' && (ev.outcome === 'Success' || ev.outcome === 'Point')) return true;
-  if (ev.statType === 'Block' && (ev.outcome === 'Kill' || ev.outcome === 'Success')) return true;
-  if (ev.statType === 'Serve' && ev.outcome === 'Ace') return true;
-  if (ev.statType === 'Opponent Error') return true;
-  if (ev.statType === 'Unknown' && ev.outcome === 'Our Point') return true;
-  return false;
-}
-
-function isScoringOppPoint(ev) {
-  if (!ev) return false;
-  if (ev.statType === 'Point Conceded') return true;
-  if (ev.statType === 'Unforced Error') return true;
-  if (ev.statType === 'Serve' && ev.outcome === 'Fail') return true;
-  if (ev.statType === 'Bad Pass') return true;
-  if (ev.statType === 'No Coverage') return true;
-  if (ev.statType === 'Touch Out') return true;
-  if (ev.statType === 'Unknown' && ev.outcome === 'Opp Point') return true;
-  return false;
-}
-
-function parseRosterText(rosterText) {
-  const players = [];
-  const seen = new Set();
-  String(rosterText || '')
-    .split(/\r?\n/)
-    .forEach((rawLine) => {
-      const line = rawLine.trim();
-      if (!line) return;
-      const m = line.match(/^#?(\d+[A-Za-z]?)\s*[-:,\t ]+\s*([^(\-|]+?)(?:\s*[-|(]\s*(.+?)\)?)?$/);
-      if (m) {
-        const num = m[1].trim();
-        if (seen.has(num)) return;
-        seen.add(num);
-        players.push({
-          number: num,
-          name: m[2].trim(),
-          hint: (m[3] || '').trim()
-        });
-      } else {
-        const numOnly = line.match(/^#?(\d+[A-Za-z]?)$/);
-        if (numOnly && !seen.has(numOnly[1])) {
-          seen.add(numOnly[1]);
-          players.push({ number: numOnly[1], name: '', hint: '' });
-        }
-      }
-    });
-  return players;
-}
-
-function formatRowPlayers(nums, rosterMap) {
-  return nums
-    .filter(Boolean)
-    .map((n) => {
-      const clean = String(n).replace(/^#/, '').trim();
-      const name = rosterMap.get(clean) || '';
-      return name ? `#${clean} ${name}` : `#${clean}`;
-    })
-    .join(', ');
-}
-
-const ZONE_CENTERS = {
-  4: { x: 17, y: 25, row: 'Front' },
-  3: { x: 50, y: 25, row: 'Front' },
-  2: { x: 83, y: 25, row: 'Front' },
-  5: { x: 17, y: 75, row: 'Back' },
-  6: { x: 50, y: 75, row: 'Back' },
-  1: { x: 83, y: 75, row: 'Back' }
-};
-
-function clampCoord(v) {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return null;
-  return Math.max(0, Math.min(100, Math.round(n)));
-}
-
-function zoneInfoFromCoords(x, y) {
-  const cx = clampCoord(x);
-  const cy = clampCoord(y);
-  if (cx === null || cy === null) return null;
-  const isFront = cy < 50;
-  const col = cx < 33.34 ? 0 : cx < 66.67 ? 1 : 2;
-  const zoneNum = isFront ? [4, 3, 2][col] : [5, 6, 1][col];
-  return {
-    x: cx,
-    y: cy,
-    row: isFront ? 'Front' : 'Back',
-    zoneNum,
-    zoneLabel: `Z${zoneNum}`
-  };
-}
-
-function parseNoCoverageZone(zoneStr) {
-  const s = String(zoneStr || '').trim();
-  if (!s) return null;
-  const full = s.match(/^(Front|Back)\s+Z([1-6])\s*\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i);
-  if (full) {
-    const info = zoneInfoFromCoords(Number(full[3]), Number(full[4]));
-    if (info) return info;
-  }
-  const zoneOnly = s.match(/(?:(Front|Back)\s+)?Z([1-6])/i);
-  if (zoneOnly) {
-    const z = Number(zoneOnly[2]);
-    const c = ZONE_CENTERS[z];
-    if (c) return { x: c.x, y: c.y, row: c.row, zoneNum: z, zoneLabel: `Z${z}` };
-  }
-  if (/^Front$/i.test(s)) return { x: 50, y: 25, row: 'Front', zoneNum: 3, zoneLabel: 'Z3' };
-  if (/^Back$/i.test(s)) return { x: 50, y: 75, row: 'Back', zoneNum: 6, zoneLabel: 'Z6' };
-  return null;
-}
-
-function parseRowTokens(str) {
-  return String(str || '')
-    .split(',')
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((token) => {
-      const m = token.match(/^#?(\d+[A-Za-z]?)\s*(.*)$/);
-      return m ? { number: m[1].trim(), name: (m[2] || '').trim(), raw: token } : { number: '', name: token, raw: token };
-    });
-}
-
-function correlateCoveragePlayer(zoneNum, frontRowStr, backRowStr) {
-  const f = parseRowTokens(frontRowStr); // [Z4, Z3, Z2]
-  const b = parseRowTokens(backRowStr);  // [Z5, Z6, Z1]
-  const map = { 4: f[0], 3: f[1], 2: f[2], 5: b[0], 6: b[1], 1: b[2] };
-  return map[Number(zoneNum)] || null;
-}
-
-function sanitizeEvents(rawEvents, meta, rosterList) {
-  const rosterMap = new Map(rosterList.map((p) => [String(p.number), p.name || '']));
-  const list = Array.isArray(rawEvents) ? rawEvents : [];
-  const out = [];
-  for (let i = 0; i < Math.min(list.length, 500); i++) {
-    const r = list[i] || {};
-    const statType = ALLOWED_STAT_TYPES.has(String(r.statType || '').trim())
-      ? String(r.statType).trim()
-      : 'Unknown';
-    let player = String(r.player || 'Team').replace(/^#/, '').trim() || 'Team';
-    if (statType === 'Opponent Error' || statType === 'Point Conceded' || statType === 'Unknown') {
-      player = 'Team';
-    }
-    const frontRow = String(r.frontRow || '').trim().slice(0, 120);
-    const backRow = String(r.backRow || '').trim().slice(0, 120);
-    let zone = String(r.zone || '').trim().slice(0, 48);
-
-    let dropX = null;
-    let dropY = null;
-    let coverageRow = '';
-    let dropZone = '';
-    let responsiblePlayer = '';
-    let responsiblePlayerName = '';
-
-    if (statType === 'No Coverage') {
-      const fromCoords = zoneInfoFromCoords(r.dropX, r.dropY);
-      const fromZone = parseNoCoverageZone(zone);
-      const info = fromCoords || fromZone;
-      if (info) {
-        dropX = info.x;
-        dropY = info.y;
-        coverageRow = info.row;
-        dropZone = info.zoneLabel;
-        zone = `${info.row} ${info.zoneLabel} (${info.x},${info.y})`;
-        const corr = correlateCoveragePlayer(info.zoneNum, frontRow, backRow);
-        if (corr && corr.number) {
-          responsiblePlayer = corr.number;
-          responsiblePlayerName = corr.name || rosterMap.get(corr.number) || '';
-          if (player === 'Team') {
-            player = corr.number;
-          }
-        }
-      } else if (r.coverageRow && /^(Front|Back)$/i.test(String(r.coverageRow).trim())) {
-        coverageRow = /^front$/i.test(String(r.coverageRow).trim()) ? 'Front' : 'Back';
-        const fallback = coverageRow === 'Front' ? ZONE_CENTERS[3] : ZONE_CENTERS[6];
-        dropX = fallback.x;
-        dropY = fallback.y;
-        dropZone = coverageRow === 'Front' ? 'Z3' : 'Z6';
-        zone = `${coverageRow} ${dropZone} (${dropX},${dropY})`;
-      }
-      if (!responsiblePlayer && player !== 'Team') {
-        responsiblePlayer = player;
-        responsiblePlayerName = String(r.playerName || '').trim() || rosterMap.get(player) || '';
-      }
-    }
-
-    const playerName = player === 'Team' ? '' : (String(r.playerName || '').trim() || rosterMap.get(player) || '');
-    let outcome = String(r.outcome || '').trim().slice(0, 80);
-    if (!outcome) {
-      if (statType === 'Opponent Error') outcome = 'Our Point';
-      else if (statType === 'Point Conceded') outcome = 'Opp Point';
-      else if (statType === 'Unknown') outcome = 'Our Point';
-      else if (statType === 'Bad Pass' || statType === 'No Coverage' || statType === 'Touch Out') outcome = 'Point Lost';
-      else if (statType === 'Unforced Error') outcome = 'Error';
-      else outcome = 'Fail';
-    }
-    const confidence = ['high', 'medium', 'low'].includes(String(r.confidence || '').toLowerCase())
-      ? String(r.confidence).toLowerCase()
-      : (statType === 'Unknown' ? 'low' : 'medium');
-
-    const tsSec = parseTimestampSec(r.timestamp);
-    const rawStart = Number(r.clipStartSec ?? r.rallyStartSec);
-    const rawEnd = Number(r.clipEndSec ?? r.rallyEndSec);
-    const clipStartSec = Number.isFinite(rawStart) && rawStart >= 0
-      ? Math.floor(rawStart)
-      : Math.max(0, tsSec - 7);
-    const clipEndSec = Number.isFinite(rawEnd) && rawEnd > clipStartSec
-      ? Math.ceil(rawEnd)
-      : Math.max(clipStartSec + 6, tsSec + 3);
-
-    const cleanEv = {
-      id: String(r.id || `v_${i + 1}`),
-      timestamp: String(r.timestamp || '00:00').trim().slice(0, 16),
-      clipStartSec,
-      clipEndSec,
-      date: meta.matchDate,
-      match: meta.matchName,
-      tier: meta.tier,
-      set: Math.min(3, Math.max(1, Number(r.set) || meta.setNumber || 1)),
-      rotation: Math.min(6, Math.max(1, Number(r.rotation) || meta.startingRotation || 1)),
-      player,
-      playerName,
-      statType,
-      zone,
-      outcome,
-      frontRow,
-      backRow,
-      confidence,
-      note: String(r.note || '').trim().slice(0, 200)
-    };
-    if (dropX !== null && dropY !== null) {
-      cleanEv.dropX = dropX;
-      cleanEv.dropY = dropY;
-      cleanEv.coverageRow = coverageRow;
-      cleanEv.dropZone = dropZone;
-      if (responsiblePlayer) {
-        cleanEv.responsiblePlayer = responsiblePlayer;
-        cleanEv.responsiblePlayerName = responsiblePlayerName;
-      }
-    }
-    out.push(cleanEv);
-  }
-  return out;
-}
-
-function summarizeEvents(events) {
-  let ourPts = 0;
-  let oppPts = 0;
-  let reviewCount = 0;
-  let attackKills = 0;
-  let attackAttempts = 0;
-  let unknownCount = 0;
-  for (const ev of events) {
-    if (isScoringOurPoint(ev)) ourPts += 1;
-    else if (isScoringOppPoint(ev)) oppPts += 1;
-    if (ev.statType === 'Attack') {
-      attackAttempts += 1;
-      if (ev.outcome === 'Success' || ev.outcome === 'Point') attackKills += 1;
-    }
-    if (ev.statType === 'Unknown') unknownCount += 1;
-    if (ev.confidence !== 'high' || ev.statType === 'Unknown') reviewCount += 1;
-  }
-  return {
-    ourPts,
-    oppPts,
-    totalEvents: events.length,
-    reviewCount,
-    attackKills,
-    attackAttempts,
-    attackConversionPct: attackAttempts ? Math.round((attackKills / attackAttempts) * 100) : 0,
-    unknownCount
-  };
-}
-
-const ROTATION_RING = [2, 1, 6, 5, 4, 3];
-
-function getActiveCourtMapForRotation(startingLineup, rotation) {
-  const lu = startingLineup || {};
-  const hasAny = [1, 2, 3, 4, 5, 6].some((z) => lu[z]);
-  if (!hasAny) return null;
-  const shift = ((Math.min(6, Math.max(1, Number(rotation) || 1)) - 1) % 6 + 6) % 6;
-  const map = {};
-  for (let i = 0; i < 6; i++) {
-    const startZ = ROTATION_RING[i];
-    const liveZ = ROTATION_RING[(i + shift) % 6];
-    map[liveZ] = lu[startZ] ? String(lu[startZ]).replace(/^#/, '').trim() : '';
-  }
-  return map;
-}
-
-function applyDeterministicLineups(events, meta, rosterList) {
-  const rosterMap = new Map(rosterList.map((p) => [String(p.number), p.name || '']));
-  const hasStarting6 = [1, 2, 3, 4, 5, 6].some((z) => meta.startingLineup && meta.startingLineup[z]);
-  if (!hasStarting6) return events;
-
-  let curRot = Math.min(6, Math.max(1, Number(meta.startingRotation) || 1));
-  let side = meta.startingServeSide === 'opp' ? 'opp' : 'us';
-
-  return events.map((ev) => {
-    const cm = getActiveCourtMapForRotation(meta.startingLineup, curRot);
-    const frontRow = cm ? formatRowPlayers([cm[4], cm[3], cm[2]], rosterMap) : ev.frontRow;
-    const backRow = cm ? formatRowPlayers([cm[5], cm[6], cm[1]], rosterMap) : ev.backRow;
-    const updated = {
-      ...ev,
-      rotation: curRot,
-      frontRow: frontRow || ev.frontRow,
-      backRow: backRow || ev.backRow
-    };
-
-    if (updated.statType === 'No Coverage' && updated.dropZone && cm) {
-      const zNum = Number(String(updated.dropZone).replace(/^Z/i, ''));
-      const corrNum = cm[zNum];
-      if (corrNum) {
-        const corrName = rosterMap.get(corrNum) || '';
-        updated.responsiblePlayer = corrNum;
-        updated.responsiblePlayerName = corrName;
-        if (!updated.player || updated.player === 'Team') {
-          updated.player = corrNum;
-          updated.playerName = corrName;
-        }
-      }
-    }
-
-    if (ev.statType !== 'Substitution') {
-      if (isScoringOurPoint(updated)) {
-        if (side === 'opp') {
-          curRot = curRot >= 6 ? 1 : curRot + 1;
-        }
-        side = 'us';
-      } else if (isScoringOppPoint(updated)) {
-        side = 'opp';
-      }
-    }
-    return updated;
-  });
-}
-
-function formatMMSS(totalSec) {
-  const s = Math.max(0, Math.round(Number(totalSec) || 0));
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-}
-
-function parseTimestampSec(ts) {
-  const m = String(ts || '').trim().match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return 0;
-  return Number(m[1]) * 60 + Number(m[2]);
 }
 
 function buildCatchballPrompt(meta, rosterList, chunkState) {
@@ -659,87 +314,11 @@ const CATCHBALL_RESPONSE_SCHEMA = {
   required: ['coachSummary', 'events']
 };
 
-function parseMediaEndError(err) {
-  const msg = String(err?.message || err || '');
-  const m = msg.match(/end of the media\s*\(\s*([\d.]+)\s*s?\s*\)/i);
-  if (m) {
-    const val = Number(m[1]);
-    return { isOffsetPastEnd: true, mediaEndSec: Number.isFinite(val) ? val : null };
-  }
-  if (/start_offset.*at or after|end_offset.*after|offset.*exceeds.*duration/i.test(msg)) {
-    return { isOffsetPastEnd: true, mediaEndSec: null };
-  }
-  return { isOffsetPastEnd: false, mediaEndSec: null };
-}
-
-function buildOverlappingWindows(durationSec, windowSec = 45, overlapSec = 6, maxWindows = 45) {
-  const dur = Math.floor(Number(durationSec) || 0);
-  if (dur <= 0) return [];
-  if (dur <= windowSec + 12) {
-    return [{ startSec: 0, endSec: dur, isFinal: true }];
-  }
-  const step = Math.max(18, windowSec - overlapSec);
-  const windows = [];
-  for (let start = 0; start < dur - 4 && windows.length < maxWindows; start += step) {
-    const end = Math.min(dur, start + windowSec);
-    const isFinal = end >= dur - 3 || windows.length === maxWindows - 1;
-    windows.push({ startSec: start, endSec: isFinal ? dur : end, isFinal });
-    if (isFinal) break;
-  }
-  return windows;
-}
-
-function deduplicateWindowEvents(taggedEvents) {
-  // taggedEvents: [{ ev, sec, edgeMargin }]
-  const isScoring = (ev) => isScoringOurPoint(ev) || isScoringOppPoint(ev);
-  const sorted = taggedEvents.slice().sort((a, b) => a.sec - b.sec);
-  const kept = [];
-  for (const item of sorted) {
-    const itemScore = isScoring(item.ev);
-    let dupIdx = -1;
-    for (let j = kept.length - 1; j >= 0; j--) {
-      const prev = kept[j];
-      const dt = Math.abs(item.sec - prev.sec);
-      if (dt > 6) break;
-      const prevScore = isScoring(prev.ev);
-      if (itemScore && prevScore) {
-        const sameDir =
-          (isScoringOurPoint(item.ev) && isScoringOurPoint(prev.ev)) ||
-          (isScoringOppPoint(item.ev) && isScoringOppPoint(prev.ev)) ||
-          dt <= 3;
-        if (sameDir) {
-          dupIdx = j;
-          break;
-        }
-      } else if (
-        !itemScore &&
-        !prevScore &&
-        dt <= 2 &&
-        item.ev.statType === prev.ev.statType &&
-        item.ev.outcome === prev.ev.outcome &&
-        (String(item.ev.player) === String(prev.ev.player) || dt <= 1)
-      ) {
-        dupIdx = j;
-        break;
-      }
-    }
-    if (dupIdx >= 0) {
-      if (item.edgeMargin > kept[dupIdx].edgeMargin) {
-        kept[dupIdx] = item;
-      }
-      continue;
-    }
-    kept.push(item);
-  }
-  return kept.map((k) => k.ev);
-}
-
 async function runVertexVideoAnalysis({ gcsUri, mimeType, meta, rosterList, model, durationSec = 0, onProgress }) {
   const safeMime = mimeType || 'video/mp4';
   const useThinking = model === 'gemini-3.8-flash';
-  let realDurationSec = Math.max(0, Number(durationSec) || 0);
 
-  async function callVideoSegment(windowObj, fps, promptText, cfg) {
+  async function callVideoSegment(windowObj, fps) {
     const buildMeta = (w, includeEnd) => {
       if (!w) return { fps };
       const vm = { startOffset: `${Math.max(0, Math.floor(w.startSec))}s`, fps };
@@ -748,6 +327,24 @@ async function runVertexVideoAnalysis({ gcsUri, mimeType, meta, rosterList, mode
       }
       return vm;
     };
+
+    const promptText = buildCatchballPrompt(meta, rosterList, windowObj ? {
+      startSec: windowObj.startSec,
+      endSec: windowObj.endSec,
+      windowLabel: `${formatMMSS(windowObj.startSec)}–${formatMMSS(windowObj.endSec)}`,
+      rotation: meta.startingRotation || 1,
+      serveSide: meta.startingServeSide || 'us',
+      ourPts: 0,
+      oppPts: 0
+    } : null);
+
+    const cfg = {
+      mediaResolution: 'MEDIA_RESOLUTION_HIGH',
+      maxOutputTokens: 8192,
+      responseMimeType: 'application/json',
+      responseSchema: CATCHBALL_RESPONSE_SCHEMA
+    };
+    if (useThinking) cfg.thinkingConfig = { thinkingLevel: 'MEDIUM' };
 
     try {
       const resp = await genai.models.generateContent({
@@ -775,7 +372,7 @@ async function runVertexVideoAnalysis({ gcsUri, mimeType, meta, rosterList, mode
       }
       const fallbackMeta = windowObj && (info.mediaEndSec === null || windowObj.startSec < info.mediaEndSec - 1)
         ? buildMeta({ ...windowObj, isFinal: true }, false)
-        : { fps: 3 };
+        : { fps };
       const retryResp = await genai.models.generateContent({
         model,
         contents: [
@@ -793,116 +390,19 @@ async function runVertexVideoAnalysis({ gcsUri, mimeType, meta, rosterList, mode
     }
   }
 
-  const windows = buildOverlappingWindows(realDurationSec, 45, 6, 45);
-  const taggedEvents = [];
-  const summaries = [];
-
-  if (windows.length <= 1) {
-    const fps = 3;
-    if (onProgress) {
-      await onProgress(`Analyzing match video${realDurationSec ? ` (${formatMMSS(realDurationSec)})` : ''} at ${fps} FPS (full attack + point tracking)...`);
-    }
-    const prompt = buildCatchballPrompt(meta, rosterList, null);
-    const cfg = {
-      mediaResolution: 'MEDIA_RESOLUTION_HIGH',
-      responseMimeType: 'application/json',
-      responseSchema: CATCHBALL_RESPONSE_SCHEMA
-    };
-    if (useThinking) cfg.thinkingConfig = { thinkingLevel: 'MEDIUM' };
-    const { parsed } = await callVideoSegment(null, fps, prompt, cfg);
-    const evs = sanitizeEvents(parsed?.events, meta, rosterList);
-    evs.forEach((ev) => taggedEvents.push({ ev, sec: parseTimestampSec(ev.timestamp), edgeMargin: 999 }));
-    if (parsed?.coachSummary) summaries.push(String(parsed.coachSummary).trim());
-  } else {
-    // 100% Full-Coverage 45s Overlapping Sliding Windows at 3 FPS (CONCURRENCY = 4)
-    const CONCURRENCY = 4;
-    let completed = 0;
-    const perWindowResults = new Array(windows.length);
-
-    if (onProgress) {
-      await onProgress(`Analyzing full match (${formatMMSS(realDurationSec)}) across ${windows.length} overlapping 45s segments at 3 FPS...`);
-    }
-
-    let nextIdx = 0;
-    const worker = async () => {
-      while (true) {
-        const idx = nextIdx++;
-        if (idx >= windows.length) break;
-        const w = windows[idx];
-        const fps = 3;
-        const prompt = buildCatchballPrompt(meta, rosterList, {
-          startSec: w.startSec,
-          endSec: w.endSec,
-          windowLabel: `${formatMMSS(w.startSec)}–${formatMMSS(w.endSec)}`,
-          rotation: meta.startingRotation || 1,
-          serveSide: meta.startingServeSide || 'us',
-          ourPts: 0,
-          oppPts: 0
-        });
-        const cfg = {
-          mediaResolution: 'MEDIA_RESOLUTION_HIGH',
-          responseMimeType: 'application/json',
-          responseSchema: CATCHBALL_RESPONSE_SCHEMA
-        };
-        if (useThinking) cfg.thinkingConfig = { thinkingLevel: 'MEDIUM' };
-
-        try {
-          const { parsed } = await callVideoSegment(w, fps, prompt, cfg);
-          perWindowResults[idx] = { w, parsed };
-        } catch (segErr) {
-          console.warn(`Segment ${idx + 1}/${windows.length} (${w.startSec}-${w.endSec}s) failed:`, segErr?.message);
-          perWindowResults[idx] = { w, parsed: null, error: segErr?.message };
-        }
-        completed += 1;
-        if (onProgress) {
-          await onProgress(`Analyzing full match (${formatMMSS(realDurationSec)}): ${completed}/${windows.length} segments complete (3 FPS)...`);
-        }
-      }
-    };
-
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, windows.length) }, () => worker()));
-
-    let failedCount = 0;
-    for (const res of perWindowResults) {
-      if (!res || !res.parsed) {
-        if (res?.error) failedCount += 1;
-        continue;
-      }
-      const { w, parsed } = res;
-      const chunkEvents = sanitizeEvents(parsed.events, meta, rosterList);
-      for (const ce of chunkEvents) {
-        let sec = parseTimestampSec(ce.timestamp);
-        const span = Math.max(10, w.endSec - w.startSec);
-        // Normalize if model returned segment-relative timestamps instead of full-video timestamps
-        if (w.startSec >= 25 && sec < w.startSec - 4 && sec <= span + 6) {
-          sec = w.startSec + sec;
-          ce.timestamp = formatMMSS(sec);
-          ce.clipStartSec = Math.max(0, Math.floor(w.startSec + (ce.clipStartSec || 0)));
-          ce.clipEndSec = Math.ceil(w.startSec + (ce.clipEndSec || Math.min(span, sec - w.startSec + 3)));
-        }
-        if (realDurationSec > 0) {
-          sec = Math.min(Math.floor(realDurationSec), Math.max(0, sec));
-          ce.timestamp = formatMMSS(sec);
-          ce.clipStartSec = Math.min(sec, Math.max(0, ce.clipStartSec));
-          ce.clipEndSec = Math.min(Math.ceil(realDurationSec), Math.max(ce.clipStartSec + 4, ce.clipEndSec));
-        }
-        const edgeMargin = Math.min(sec - w.startSec, w.endSec - sec);
-        taggedEvents.push({ ev: ce, sec, edgeMargin });
-      }
-      if (parsed.coachSummary) summaries.push(String(parsed.coachSummary).trim());
-    }
-
-    if (failedCount === windows.length && taggedEvents.length === 0) {
-      const firstErr = perWindowResults.find((r) => r?.error)?.error || 'All video segments failed analysis.';
-      throw new Error(firstErr);
-    }
-  }
-
-  const deduped = deduplicateWindowEvents(taggedEvents);
-  const sanitized = sanitizeEvents(deduped, meta, rosterList);
-  const events = applyDeterministicLineups(sanitized, meta, rosterList);
-  const coachSummary = summaries.slice(-2).join(' ').slice(0, 1800) || `Extracted ${events.length} rallies across ${formatMMSS(realDurationSec || 0)}.`;
-  return { events, coachSummary, durationSec: realDurationSec };
+  return orchestrateWindowAnalysis({
+    durationSec,
+    meta,
+    rosterList,
+    callSegment: callVideoSegment,
+    onProgress,
+    windowSec: 45,
+    overlapSec: 6,
+    maxWindows: 45,
+    concurrency: 4,
+    maxRetries: 3,
+    retryDelayMs: 2000
+  });
 }
 
 async function reclassifySingleRallyClip({ gcsUri, mimeType, meta, rosterList, startSec, endSec, rotation, serveSide, coachHint }) {
@@ -1211,7 +711,7 @@ app.post('/api/jobs/analyze-photos', requireAuth, async (req, res) => {
 
     const probedDurationSec = await probeVideoDurationFromUrl(buildInternalVideoUrl(req.user.uid, jobId));
 
-    const { events, coachSummary, durationSec } = await runVertexVideoAnalysis({
+    const { events, coachSummary, durationSec, coverage } = await runVertexVideoAnalysis({
       gcsUri,
       mimeType,
       meta,
@@ -1229,6 +729,7 @@ app.post('/api/jobs/analyze-photos', requireAuth, async (req, res) => {
       status: 'ready',
       tempObjectPath: objectPath,
       videoDurationSec: Math.round(durationSec || probedDurationSec || 0),
+      coverage,
       progressMessage: '',
       errorMessage: '',
       coachSummary,
@@ -1364,7 +865,7 @@ app.post('/api/jobs/upload-analyze', requireAuth, async (req, res) => {
 
     const probedDurationSec = await probeVideoDurationFromUrl(buildInternalVideoUrl(req.user.uid, jobId));
 
-    const { events, coachSummary, durationSec } = await runVertexVideoAnalysis({
+    const { events, coachSummary, durationSec, coverage } = await runVertexVideoAnalysis({
       gcsUri,
       mimeType,
       meta,
@@ -1380,6 +881,7 @@ app.post('/api/jobs/upload-analyze', requireAuth, async (req, res) => {
       status: 'ready',
       tempObjectPath: objectPath,
       videoDurationSec: Math.round(durationSec || probedDurationSec || 0),
+      coverage,
       progressMessage: '',
       errorMessage: '',
       coachSummary,
@@ -1387,7 +889,7 @@ app.post('/api/jobs/upload-analyze', requireAuth, async (req, res) => {
       summary,
       updatedAt: new Date().toISOString()
     });
-    return res.json({ ok: true, jobId, status: 'ready', summary, coachSummary, events, videoDurationSec: Math.round(durationSec || probedDurationSec || 0) });
+    return res.json({ ok: true, jobId, status: 'ready', summary, coachSummary, events, coverage, videoDurationSec: Math.round(durationSec || probedDurationSec || 0) });
   } catch (err) {
     const errMsg = String(err?.message || err || 'Video upload analysis failed.').slice(0, 900);
     await jobRef.set(
@@ -1521,7 +1023,7 @@ app.post('/api/jobs/:jobId/retry', requireAuth, async (req, res) => {
 
     const probedDurationSec = await probeVideoDurationFromUrl(buildInternalVideoUrl(req.user.uid, jobId));
     const gcsUri = `gs://${TEMP_BUCKET}/${objectPath}`;
-    const { events, coachSummary, durationSec } = await runVertexVideoAnalysis({
+    const { events, coachSummary, durationSec, coverage } = await runVertexVideoAnalysis({
       gcsUri,
       mimeType,
       meta,
@@ -1539,6 +1041,7 @@ app.post('/api/jobs/:jobId/retry', requireAuth, async (req, res) => {
       model,
       tempObjectPath: objectPath,
       videoDurationSec: Math.round(durationSec || probedDurationSec || 0),
+      coverage,
       progressMessage: '',
       errorMessage: '',
       coachSummary,
@@ -1546,7 +1049,7 @@ app.post('/api/jobs/:jobId/retry', requireAuth, async (req, res) => {
       summary,
       updatedAt: new Date().toISOString()
     });
-    return res.json({ ok: true, jobId, status: 'ready', summary, coachSummary, events, videoDurationSec: Math.round(durationSec || probedDurationSec || 0) });
+    return res.json({ ok: true, jobId, status: 'ready', summary, coachSummary, events, coverage, videoDurationSec: Math.round(durationSec || probedDurationSec || 0) });
   } catch (err) {
     const errMsg = String(err?.message || err || 'Retry analysis failed.').slice(0, 900);
     await jobRef.set(

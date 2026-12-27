@@ -252,6 +252,13 @@ export default function App() {
   const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
   const [savingEdits, setSavingEdits] = useState(false);
   const [filterReviewOnly, setFilterReviewOnly] = useState(false);
+  const [tableSortBy, setTableSortBy] = useState('time'); // 'time' | 'set' | 'rotation' | 'player' | 'statType' | 'outcome' | 'confidence'
+  const [tableSortDir, setTableSortDir] = useState('asc'); // 'asc' | 'desc'
+  const [tableSetFilter, setTableSetFilter] = useState('all');
+  const [tableStatFilter, setTableStatFilter] = useState('all');
+  const [tablePlayerFilter, setTablePlayerFilter] = useState('all');
+  const [tableKindFilter, setTableKindFilter] = useState('all'); // 'all' | 'scoring' | 'our' | 'opp' | 'nonscoring' | 'review'
+  const [tableSearch, setTableSearch] = useState('');
   const [selectedDropIdx, setSelectedDropIdx] = useState(null);
   const [showCourtMap, setShowCourtMap] = useState(true);
 
@@ -1168,16 +1175,117 @@ export default function App() {
     return out;
   }, [editEvents]);
 
+  const tablePlayerOptions = useMemo(() => {
+    const map = new Map();
+    editEvents.forEach((ev) => {
+      const key = String(ev.player || 'Team');
+      if (!map.has(key)) {
+        map.set(key, key === 'Team' ? 'Team' : `#${key}${ev.playerName ? ` ${ev.playerName}` : ''}`);
+      }
+    });
+    return Array.from(map.entries()).sort((a, b) => {
+      if (a[0] === 'Team') return 1;
+      if (b[0] === 'Team') return -1;
+      return (Number(a[0]) || 0) - (Number(b[0]) || 0) || a[0].localeCompare(b[0]);
+    });
+  }, [editEvents]);
+
+  function toggleTableSort(col) {
+    if (tableSortBy === col) {
+      setTableSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setTableSortBy(col);
+      setTableSortDir('asc');
+    }
+  }
+
+  const hasActiveTableFilters =
+    tableSetFilter !== 'all' ||
+    tableStatFilter !== 'all' ||
+    tablePlayerFilter !== 'all' ||
+    tableKindFilter !== 'all' ||
+    tableSearch.trim() !== '' ||
+    filterReviewOnly;
+
+  function resetTableFilters() {
+    setTableSetFilter('all');
+    setTableStatFilter('all');
+    setTablePlayerFilter('all');
+    setTableKindFilter('all');
+    setTableSearch('');
+    setFilterReviewOnly(false);
+    setTableSortBy('time');
+    setTableSortDir('asc');
+  }
+
   const displayedEvents = useMemo(() => {
-    return editEvents
-      .map((ev, idx) => ({ ev, idx }))
+    const q = tableSearch.trim().toLowerCase();
+    const confRank = { low: 0, medium: 1, high: 2 };
+    const filtered = editEvents
+      .map((ev, idx) => ({ ev, idx, sec: parseTsSec(ev.timestamp) }))
       .filter(({ ev, idx }) => {
         if (filterReviewOnly && ev.confidence === 'high' && ev.statType !== 'Unknown') return false;
-        if (videoRoomMode === 'offense') return offenseIndices.includes(idx);
-        if (videoRoomMode === 'defense') return defenseIndices.includes(idx);
+        if (videoRoomMode === 'offense' && !offenseIndices.includes(idx)) return false;
+        if (videoRoomMode === 'defense' && !defenseIndices.includes(idx)) return false;
+        if (tableSetFilter !== 'all' && String(ev.set || 1) !== String(tableSetFilter)) return false;
+        if (tableStatFilter !== 'all' && String(ev.statType || '') !== String(tableStatFilter)) return false;
+        if (tablePlayerFilter !== 'all' && String(ev.player || 'Team') !== String(tablePlayerFilter)) return false;
+        if (tableKindFilter === 'scoring' && !isOurPoint(ev) && !isOppPoint(ev)) return false;
+        if (tableKindFilter === 'our' && !isOurPoint(ev)) return false;
+        if (tableKindFilter === 'opp' && !isOppPoint(ev)) return false;
+        if (tableKindFilter === 'nonscoring' && (isOurPoint(ev) || isOppPoint(ev))) return false;
+        if (tableKindFilter === 'review' && ev.confidence === 'high' && ev.statType !== 'Unknown') return false;
+        if (q) {
+          const hay = `${ev.timestamp || ''} ${ev.player || ''} ${ev.playerName || ''} ${ev.statType || ''} ${ev.zone || ''} ${ev.outcome || ''} ${ev.note || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       });
-  }, [editEvents, filterReviewOnly, videoRoomMode, offenseIndices, defenseIndices]);
+
+    const dir = tableSortDir === 'desc' ? -1 : 1;
+    filtered.sort((a, b) => {
+      let cmp = 0;
+      if (tableSortBy === 'time') {
+        cmp = a.sec - b.sec;
+        if (cmp === 0) {
+          // Put non-scoring mid-rally attacks before terminal scoring events at the same timestamp
+          const aScore = isOurPoint(a.ev) || isOppPoint(a.ev) ? 1 : 0;
+          const bScore = isOurPoint(b.ev) || isOppPoint(b.ev) ? 1 : 0;
+          cmp = aScore - bScore;
+        }
+      } else if (tableSortBy === 'set') {
+        cmp = (Number(a.ev.set) || 1) - (Number(b.ev.set) || 1);
+      } else if (tableSortBy === 'rotation') {
+        cmp = (Number(a.ev.rotation) || 1) - (Number(b.ev.rotation) || 1);
+      } else if (tableSortBy === 'player') {
+        cmp = String(a.ev.player || '').localeCompare(String(b.ev.player || ''), undefined, { numeric: true });
+      } else if (tableSortBy === 'statType') {
+        cmp = String(a.ev.statType || '').localeCompare(String(b.ev.statType || ''));
+      } else if (tableSortBy === 'outcome') {
+        cmp = String(a.ev.outcome || '').localeCompare(String(b.ev.outcome || ''));
+      } else if (tableSortBy === 'confidence') {
+        cmp = (confRank[a.ev.confidence] ?? 1) - (confRank[b.ev.confidence] ?? 1);
+      }
+      if (cmp === 0) cmp = a.sec - b.sec;
+      if (cmp === 0) cmp = a.idx - b.idx;
+      return cmp * dir;
+    });
+
+    return filtered;
+  }, [
+    editEvents,
+    filterReviewOnly,
+    videoRoomMode,
+    offenseIndices,
+    defenseIndices,
+    tableSetFilter,
+    tableStatFilter,
+    tablePlayerFilter,
+    tableKindFilter,
+    tableSearch,
+    tableSortBy,
+    tableSortDir
+  ]);
 
   const noCovDrops = useMemo(() => {
     const drops = [];
@@ -2746,20 +2854,188 @@ export default function App() {
                   </div>
                 )}
 
+                {/* Segment Coverage & Silent-Gap Diagnostics */}
+                {activeJob.coverage && (() => {
+                  const cov = activeJob.coverage;
+                  const failed = Array.isArray(cov.failedWindows) ? cov.failedWindows : [];
+                  const gaps = Array.isArray(cov.gaps) ? cov.gaps : [];
+                  const hasIssue = failed.length > 0 || gaps.length > 0;
+                  return (
+                    <div className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] ${
+                      hasIssue ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+                    }`}>
+                      <div className="font-bold">
+                        Timeline Coverage: <strong>{cov.segmentsSucceeded}/{cov.segmentsTotal}</strong> segments analyzed
+                        {failed.length > 0 && ` · ${failed.length} failed (${failed.map((f) => f.label).join(', ')})`}
+                        {gaps.length > 0 && ` · ${gaps.length} quiet stretch${gaps.length === 1 ? '' : 'es'} (>75s without a point)`}
+                      </div>
+                      {mediaInfo.available && (failed.length > 0 || gaps.length > 0) && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {gaps.slice(0, 4).map((g, gi) => (
+                            <button
+                              key={`gap_${gi}`}
+                              type="button"
+                              onClick={() => {
+                                setActivePlaylist(null);
+                                setActiveClipIdx(null);
+                                setShowClipPlayer(true);
+                                setUseCompatClip(false);
+                                setTimeout(() => {
+                                  clipSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                  if (videoRef.current) {
+                                    try {
+                                      videoRef.current.currentTime = Math.max(0, g.startSec + 10);
+                                      videoRef.current.play().catch(() => {});
+                                    } catch {}
+                                  }
+                                }, 80);
+                              }}
+                              className="px-2 py-0.5 rounded-lg bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-extrabold"
+                              title="Jump video player into this quiet stretch to inspect for missed points"
+                            >
+                              ▶ Inspect {fmtSec(g.startSec)}–{fmtSec(g.endSec)}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* Rally Table Filter & Sort Controls */}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <select
+                      value={tableSetFilter}
+                      onChange={(e) => setTableSetFilter(e.target.value)}
+                      className="text-xs font-bold bg-white border border-slate-200 rounded-lg px-2 py-1 text-navy-900"
+                      title="Filter by Set"
+                    >
+                      <option value="all">All Sets</option>
+                      <option value="1">Set 1</option>
+                      <option value="2">Set 2</option>
+                      <option value="3">Set 3</option>
+                    </select>
+                    <select
+                      value={tableStatFilter}
+                      onChange={(e) => setTableStatFilter(e.target.value)}
+                      className="text-xs font-bold bg-white border border-slate-200 rounded-lg px-2 py-1 text-navy-900"
+                      title="Filter by Stat Type"
+                    >
+                      <option value="all">All Stat Types</option>
+                      {STAT_TYPES.map((st) => (
+                        <option key={st} value={st}>{st}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={tablePlayerFilter}
+                      onChange={(e) => setTablePlayerFilter(e.target.value)}
+                      className="text-xs font-bold bg-white border border-slate-200 rounded-lg px-2 py-1 text-navy-900"
+                      title="Filter by Player"
+                    >
+                      <option value="all">All Players</option>
+                      {tablePlayerOptions.map(([key, label]) => (
+                        <option key={key} value={key}>{label}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={tableKindFilter}
+                      onChange={(e) => setTableKindFilter(e.target.value)}
+                      className="text-xs font-bold bg-white border border-slate-200 rounded-lg px-2 py-1 text-navy-900"
+                      title="Filter by Scoring / Action Kind"
+                    >
+                      <option value="all">All Plays</option>
+                      <option value="scoring">Scoring Points Only (+1 / -1)</option>
+                      <option value="our">Our Points (+1)</option>
+                      <option value="opp">Opponent Points (-1)</option>
+                      <option value="nonscoring">Non-Scoring Attempts (0 pt)</option>
+                      <option value="review">Needs Review / Unknown</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={tableSearch}
+                      onChange={(e) => setTableSearch(e.target.value)}
+                      placeholder="Search note, zone, #..."
+                      className="w-36 sm:w-44 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-navy-900 placeholder-slate-400"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-600">
+                    <span>
+                      Showing <strong className="text-navy-900">{displayedEvents.length}</strong> of {editEvents.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleTableSort('time')}
+                      className={`px-2 py-1 rounded-lg border text-[11px] font-extrabold ${
+                        tableSortBy === 'time'
+                          ? 'bg-navy-900 text-white border-navy-900'
+                          : 'bg-white text-navy-900 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      Sort: Time {tableSortBy === 'time' ? (tableSortDir === 'asc' ? '↑' : '↓') : ''}
+                    </button>
+                    {(hasActiveTableFilters || tableSortBy !== 'time' || tableSortDir !== 'asc') && (
+                      <button
+                        type="button"
+                        onClick={resetTableFilters}
+                        className="px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+
                 <div className="overflow-x-auto border border-slate-200 rounded-xl">
                   <table className="w-full text-xs border-collapse min-w-[980px] tabular-nums">
                     <thead className="bg-slate-100 text-slate-600 font-bold">
                       <tr>
-                        <th className="py-2 px-2 text-left">Time</th>
-                        <th className="py-2 px-1.5 text-center">Set</th>
-                        <th className="py-2 px-1.5 text-center">Rot</th>
-                        <th className="py-2 px-2 text-left">Player #</th>
-                        <th className="py-2 px-2 text-left">Stat Type</th>
+                        <th
+                          onClick={() => toggleTableSort('time')}
+                          className="py-2 px-2 text-left cursor-pointer hover:bg-slate-200/70 select-none whitespace-nowrap"
+                          title="Sort chronologically by video timestamp"
+                        >
+                          Time {tableSortBy === 'time' ? (tableSortDir === 'asc' ? '↑' : '↓') : '↕'}
+                        </th>
+                        <th
+                          onClick={() => toggleTableSort('set')}
+                          className="py-2 px-1.5 text-center cursor-pointer hover:bg-slate-200/70 select-none whitespace-nowrap"
+                        >
+                          Set {tableSortBy === 'set' ? (tableSortDir === 'asc' ? '↑' : '↓') : ''}
+                        </th>
+                        <th
+                          onClick={() => toggleTableSort('rotation')}
+                          className="py-2 px-1.5 text-center cursor-pointer hover:bg-slate-200/70 select-none whitespace-nowrap"
+                        >
+                          Rot {tableSortBy === 'rotation' ? (tableSortDir === 'asc' ? '↑' : '↓') : ''}
+                        </th>
+                        <th
+                          onClick={() => toggleTableSort('player')}
+                          className="py-2 px-2 text-left cursor-pointer hover:bg-slate-200/70 select-none whitespace-nowrap"
+                        >
+                          Player # {tableSortBy === 'player' ? (tableSortDir === 'asc' ? '↑' : '↓') : ''}
+                        </th>
+                        <th
+                          onClick={() => toggleTableSort('statType')}
+                          className="py-2 px-2 text-left cursor-pointer hover:bg-slate-200/70 select-none whitespace-nowrap"
+                        >
+                          Stat Type {tableSortBy === 'statType' ? (tableSortDir === 'asc' ? '↑' : '↓') : ''}
+                        </th>
                         <th className="py-2 px-2 text-left">Zone / Drop Spot</th>
-                        <th className="py-2 px-2 text-left">Outcome</th>
+                        <th
+                          onClick={() => toggleTableSort('outcome')}
+                          className="py-2 px-2 text-left cursor-pointer hover:bg-slate-200/70 select-none whitespace-nowrap"
+                        >
+                          Outcome {tableSortBy === 'outcome' ? (tableSortDir === 'asc' ? '↑' : '↓') : ''}
+                        </th>
                         <th className="py-2 px-2 text-left">Front Row (Z4·Z3·Z2)</th>
                         <th className="py-2 px-2 text-left">Back Row (Z5·Z6·Z1)</th>
-                        <th className="py-2 px-2 text-left">Confidence &amp; Play Note</th>
+                        <th
+                          onClick={() => toggleTableSort('confidence')}
+                          className="py-2 px-2 text-left cursor-pointer hover:bg-slate-200/70 select-none whitespace-nowrap"
+                        >
+                          Confidence &amp; Play Note {tableSortBy === 'confidence' ? (tableSortDir === 'asc' ? '↑' : '↓') : ''}
+                        </th>
                         <th className="py-2 px-1.5 text-center">Del</th>
                       </tr>
                     </thead>
