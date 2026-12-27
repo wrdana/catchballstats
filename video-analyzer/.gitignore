@@ -4,3 +4,5 @@ dist/
 .env.*
 firebase-applet-config.json
 .firebaserc
+eval/clips/
+eval/results/

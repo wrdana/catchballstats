@@ -26,3 +26,7 @@ AI-powered Catchball (Mamanet / Newcomb / BostoNet Catchball) video analyzer and
    export TEMP_VIDEO_BUCKET="your-temp-gcs-bucket"
    node server.js
    ```
+
+## Testing & Roadmap
+- **Tier 1 (Unit Tests):** Run `npm test` (`node --test tests/*.test.js`) to verify timestamp parsing, 100% overlapping window coverage, attack-preserving deduplication, deterministic rotations, retry backoff, and gap detection.
+- **Tier 2 & Upcoming TODOs:** See [TODO.md](./TODO.md) for the **Golden-Clip AI Regression Eval** plan and roadmap.
