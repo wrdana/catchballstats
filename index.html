@@ -491,6 +491,18 @@
         <div id="chemistryContent" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
       </div>
 
+      <!-- No-Coverage Court Drop Map & Responsible Player -->
+      <div id="noCovMapCard" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 huddle-card space-y-3 print-break">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-navy-900">No-Coverage Court Drop Map (Front vs. Back Row)</h2>
+            <p class="text-[11px] text-slate-500">Where unrecovered balls landed on our court (<code class="bg-slate-100 px-1 rounded">Z4·Z3·Z2</code> Front vs. <code class="bg-slate-100 px-1 rounded">Z5·Z6·Z1</code> Back) and which covering player owned that zone.</p>
+          </div>
+          <div id="noCovSummaryBadges" class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold"></div>
+        </div>
+        <div id="noCovMapContent" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start"></div>
+      </div>
+
       <!-- In-Game View: Set Comparison + Rotation Differential SVG Chart -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 print-break">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 huddle-card space-y-3">
@@ -847,6 +859,45 @@
         <button type="button" id="subModalClose" class="text-slate-400 hover:text-slate-700 font-bold text-xl leading-none px-1">×</button>
       </div>
       <div id="subModalList" class="space-y-1.5 max-h-72 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- No-Coverage Court Drop Picker Modal -->
+  <div id="noCovModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-4 sm:p-5 space-y-3 animate-pop border border-slate-200">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-navy-900">Mark No-Coverage Ball Drop</h3>
+          <p id="noCovModalSubtitle" class="text-[11px] text-slate-500 mt-0.5">Tap where the ball fell on our court — auto-detects Front vs. Back row &amp; covering player.</p>
+        </div>
+        <button type="button" id="noCovModalClose" class="text-slate-400 hover:text-slate-700 font-bold text-xl leading-none px-1">×</button>
+      </div>
+
+      <div>
+        <div class="text-center text-[10px] font-extrabold uppercase tracking-widest text-white bg-navy-900 rounded-t-xl py-1.5 px-2">
+          Net — Tap Where Ball Fell on Our Side
+        </div>
+        <div id="noCovCourtPad" role="button" tabindex="0" aria-label="Tap where the ball fell on our court" class="relative w-full aspect-[4/3] rounded-b-xl border-2 border-navy-900 overflow-hidden cursor-crosshair select-none bg-amber-50 shadow-inner">
+          <div id="noCovCourtZones" class="absolute inset-0 grid grid-cols-3 grid-rows-2 pointer-events-none"></div>
+          <div id="noCovCourtPin" class="hidden absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full border-2 border-white shadow-lg ring-4 ring-amber-400/80 flex items-center justify-center text-[11px] font-extrabold text-white pointer-events-none z-20">✕</div>
+        </div>
+      </div>
+
+      <div id="noCovReadout" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 space-y-1"></div>
+
+      <div class="space-y-2 pt-0.5">
+        <button type="button" id="noCovLogPlayerBtn" class="tap-btn w-full px-4 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs sm:text-sm font-extrabold shadow-sm">
+          Log No Cov (-1)
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="noCovLogTeamBtn" class="tap-btn px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">
+            Log as Team (Seam)
+          </button>
+          <button type="button" id="noCovQuickSkipBtn" class="tap-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold border border-slate-200">
+            Quick Log (Skip Map)
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -3441,7 +3492,10 @@
           b.type = 'button';
           b.className = `tap-btn min-h-[44px] px-1 py-1 rounded-xl flex flex-col items-center justify-center leading-tight shadow-sm ${a.cls}`;
           b.innerHTML = `<span class="text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap">${a.label}</span><span class="text-[9px] opacity-85 font-semibold">${a.sub}</span>`;
-          b.addEventListener('click', () => logEvent(player.number, a.stat, a.zone, a.outcome, a.toast));
+          b.addEventListener('click', () => {
+            if (a.stat === 'No Coverage') openNoCovModal(player.number);
+            else logEvent(player.number, a.stat, a.zone, a.outcome, a.toast);
+          });
           lossRow.appendChild(b);
         });
 
@@ -4593,10 +4647,373 @@
         `;
       }
 
+      // ---------- No-Coverage Court Drop Mapping & Responsible Player Correlation ----------
+      const NO_COV_ZONE_CENTERS = {
+        4: { x: 17, y: 25, row: 'Front' },
+        3: { x: 50, y: 25, row: 'Front' },
+        2: { x: 83, y: 25, row: 'Front' },
+        5: { x: 17, y: 75, row: 'Back' },
+        6: { x: 50, y: 75, row: 'Back' },
+        1: { x: 83, y: 75, row: 'Back' }
+      };
+
+      function zoneInfoFromCoords(x, y) {
+        const cx = Math.max(0, Math.min(100, Math.round(Number(x))));
+        const cy = Math.max(0, Math.min(100, Math.round(Number(y))));
+        if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null;
+        const isFront = cy < 50;
+        const col = cx < 33.34 ? 0 : cx < 66.67 ? 1 : 2;
+        const zoneNum = isFront ? [4, 3, 2][col] : [5, 6, 1][col];
+        let seamZoneNum = null;
+        if (Math.abs(cx - 33.34) <= 7) {
+          seamZoneNum = isFront ? (col === 0 ? 3 : 4) : (col === 0 ? 6 : 5);
+        } else if (Math.abs(cx - 66.67) <= 7) {
+          seamZoneNum = isFront ? (col === 1 ? 2 : 3) : (col === 1 ? 1 : 6);
+        } else if (Math.abs(cy - 50) <= 7) {
+          seamZoneNum = isFront ? [5, 6, 1][col] : [4, 3, 2][col];
+        }
+        return { x: cx, y: cy, row: isFront ? 'Front' : 'Back', zoneNum, zoneLabel: `Z${zoneNum}`, seamZoneNum };
+      }
+
+      function parseNoCoverageZone(ev) {
+        if (!ev) return null;
+        const s = String(ev.zone || '').trim();
+        const full = s.match(/^(Front|Back)\s+Z([1-6])\s*\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i);
+        if (full) return zoneInfoFromCoords(Number(full[3]), Number(full[4]));
+        const zOnly = s.match(/(?:(Front|Back)\s+)?Z([1-6])/i);
+        if (zOnly) {
+          const z = Number(zOnly[2]);
+          const c = NO_COV_ZONE_CENTERS[z];
+          if (c) return zoneInfoFromCoords(c.x, c.y);
+        }
+        if (/^Front$/i.test(s)) return zoneInfoFromCoords(50, 25);
+        if (/^Back$/i.test(s)) return zoneInfoFromCoords(50, 75);
+        return null;
+      }
+
+      function parseCourtRowPlayersStr(rowStr) {
+        return String(rowStr || '')
+          .split(',')
+          .map(t => t.trim())
+          .filter(Boolean)
+          .map(raw => {
+            const m = raw.match(/^#?(\d+[A-Za-z]?)\s*(.*)$/);
+            if (m) return { number: m[1].trim(), name: (m[2] || '').trim() || getPlayerName(m[1].trim()) };
+            return { number: '', name: raw };
+          });
+      }
+
+      function getZonePlayerMapForEvent(ev) {
+        const f = parseCourtRowPlayersStr(ev && ev.frontRow);
+        const b = parseCourtRowPlayersStr(ev && ev.backRow);
+        const map = {
+          4: f[0] || null,
+          3: f[1] || null,
+          2: f[2] || null,
+          5: b[0] || null,
+          6: b[1] || null,
+          1: b[2] || null
+        };
+        if (!map[1] && !map[2] && !map[3] && !map[4] && !map[5] && !map[6]) {
+          const lObj = getLineupsForEvent(ev);
+          if (lObj) {
+            const cm = getActiveCourtMapFromLineups(lObj, Number(ev.set) || 1, Number(ev.rotation) || 1);
+            for (let z = 1; z <= 6; z++) {
+              if (cm[z]) map[z] = { number: String(cm[z]), name: getPlayerName(cm[z]) };
+            }
+          }
+        }
+        return map;
+      }
+
+      function computeNoCoverageStats(events) {
+        const drops = [];
+        let front = 0, back = 0, unmapped = 0;
+        const byZone = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+        const byPlayer = new Map();
+
+        (events || []).forEach(ev => {
+          if (ev.statType !== 'No Coverage') return;
+          const info = parseNoCoverageZone(ev);
+          const zoneMap = getZonePlayerMapForEvent(ev);
+          const primary = info ? zoneMap[info.zoneNum] : null;
+          const seam = info && info.seamZoneNum ? zoneMap[info.seamZoneNum] : null;
+          const markerNum = drops.length + 1;
+          drops.push({ markerNum, ev, info, zoneMap, primary, seam });
+
+          if (info) {
+            if (info.row === 'Front') front += 1;
+            else back += 1;
+            byZone[info.zoneNum] = (byZone[info.zoneNum] || 0) + 1;
+          } else {
+            unmapped += 1;
+          }
+
+          const loggedNum = ev.player && ev.player !== 'Team' ? String(ev.player) : '';
+          const pNum = loggedNum || (primary && primary.number) || 'Team';
+          const pName = pNum === 'Team' ? 'Team / Seam' : (ev.playerName || (primary && primary.name) || getPlayerName(pNum) || '');
+          const key = pNum === 'Team' ? 'Team' : `#${pNum}`;
+          const rec = byPlayer.get(key) || {
+            key,
+            label: pNum === 'Team' ? 'Team / Seam' : `#${pNum}${pName ? ' ' + pName : ''}`,
+            total: 0,
+            front: 0,
+            back: 0,
+            unmapped: 0,
+            zones: new Set()
+          };
+          rec.total += 1;
+          if (info) {
+            if (info.row === 'Front') rec.front += 1;
+            else rec.back += 1;
+            rec.zones.add(info.zoneLabel);
+          } else {
+            rec.unmapped += 1;
+          }
+          byPlayer.set(key, rec);
+        });
+
+        const players = Array.from(byPlayer.values()).sort((a, b) => b.total - a.total);
+        return { drops, total: drops.length, front, back, unmapped, byZone, players };
+      }
+
+      let selectedTrendsNoCovMarker = null;
+
+      function renderNoCoverageMap(events) {
+        const badgesEl = document.getElementById('noCovSummaryBadges');
+        const contentEl = document.getElementById('noCovMapContent');
+        if (!badgesEl || !contentEl) return;
+
+        const stats = computeNoCoverageStats(events);
+        badgesEl.innerHTML = `
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-900 border border-orange-300">
+            <span class="w-2 h-2 rounded-full bg-orange-500"></span>Front Row: ${stats.front}
+          </span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300">
+            <span class="w-2 h-2 rounded-full bg-fuchsia-600"></span>Back Row: ${stats.back}
+          </span>
+          ${stats.unmapped > 0 ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Unmapped: ${stats.unmapped}</span>` : ''}
+        `;
+
+        if (stats.total === 0) {
+          contentEl.innerHTML = `
+            <div class="lg:col-span-12 bg-slate-50 border border-dashed border-slate-300 rounded-xl p-4 text-center text-xs text-slate-500">
+              No <strong>No Coverage</strong> drops recorded in this scope yet. Tap <strong>No Cov -1</strong> in the <strong>Log</strong> tab to drop a court pin and correlate the covering player.
+            </div>
+          `;
+          return;
+        }
+
+        const mappedDrops = stats.drops.filter(d => d.info);
+        let activeDrop = mappedDrops.find(d => d.markerNum === selectedTrendsNoCovMarker) || mappedDrops[mappedDrops.length - 1] || stats.drops[0];
+        if (activeDrop) selectedTrendsNoCovMarker = activeDrop.markerNum;
+
+        const zonesMeta = [
+          { z: 4, row: 'Front', pos: 'Front Left' },
+          { z: 3, row: 'Front', pos: 'Front Mid' },
+          { z: 2, row: 'Front', pos: 'Front Right' },
+          { z: 5, row: 'Back', pos: 'Back Left' },
+          { z: 6, row: 'Back', pos: 'Back Mid' },
+          { z: 1, row: 'Back', pos: 'Back Right' }
+        ];
+
+        const cellsHtml = zonesMeta.map(cell => {
+          const p = activeDrop && activeDrop.zoneMap ? activeDrop.zoneMap[cell.z] : null;
+          const cnt = stats.byZone[cell.z] || 0;
+          const isSelZone = activeDrop && activeDrop.info && activeDrop.info.zoneNum === cell.z;
+          return `
+            <div class="border border-navy-900/20 p-2 flex flex-col justify-between ${cell.row === 'Front' ? 'bg-orange-100/45 border-b-2 border-b-navy-900/45' : 'bg-fuchsia-100/35'} ${isSelZone ? 'ring-2 ring-inset ring-amber-500 bg-amber-100/60' : ''}">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold text-navy-900/75">Z${cell.z}</span>
+                <span class="text-[9px] font-bold uppercase text-slate-500">${cell.row}</span>
+              </div>
+              <div class="text-center">
+                ${p ? `<span class="inline-block text-[10px] font-extrabold text-navy-900 bg-white/90 border border-slate-200 rounded-md px-1.5 py-0.5 max-w-full truncate">${p.number ? '#' + escapeHtml(p.number) : ''}${p.name ? ' ' + escapeHtml(p.name) : ''}</span>` : `<span class="text-[10px] text-slate-400">${cell.pos}</span>`}
+              </div>
+              <div class="text-right text-[9px] font-extrabold ${cnt > 0 ? 'text-navy-900' : 'text-slate-400'}">
+                ${cnt > 0 ? `${cnt} drop${cnt > 1 ? 's' : ''}` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const markersHtml = mappedDrops.map(d => {
+          const isFront = d.info.row === 'Front';
+          const isSel = activeDrop && activeDrop.markerNum === d.markerNum;
+          const who = d.ev.player === 'Team' ? 'Team' : `#${d.ev.player}${d.ev.playerName ? ' ' + d.ev.playerName : ''}`;
+          return `
+            <button type="button" data-nocov-marker="${d.markerNum}" style="left:${d.info.x}%;top:${d.info.y}%"
+              title="#${d.markerNum} · S${d.ev.set} R${d.ev.rotation} · ${d.info.row} ${d.info.zoneLabel} · ${escapeHtml(who)}"
+              class="nocov-pin-btn absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-[10px] font-extrabold text-white flex items-center justify-center shadow-md border-2 transition ${isFront ? 'bg-orange-500 border-white' : 'bg-fuchsia-600 border-white'} ${isSel ? 'scale-125 ring-4 ring-amber-400 z-20' : 'opacity-90 hover:scale-110 z-10'}">
+              ${d.markerNum}
+            </button>
+          `;
+        }).join('');
+
+        const playerRowsHtml = stats.players.map(p => `
+          <div class="flex items-center justify-between gap-2 text-xs bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+            <span class="font-bold text-navy-900 truncate">${escapeHtml(p.label)}</span>
+            <div class="flex items-center gap-1.5 shrink-0 text-[10px] font-bold">
+              ${p.front > 0 ? `<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-900">Front ${p.front}</span>` : ''}
+              ${p.back > 0 ? `<span class="px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-900">Back ${p.back}</span>` : ''}
+              ${p.zones.size > 0 ? `<span class="text-slate-500">${Array.from(p.zones).join(', ')}</span>` : ''}
+              <span class="px-1.5 py-0.5 rounded bg-navy-900 text-white tabular-nums">${p.total}</span>
+            </div>
+          </div>
+        `).join('');
+
+        const detailHtml = activeDrop ? `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="font-extrabold text-navy-900">Drop #${activeDrop.markerNum} (Set ${activeDrop.ev.set || 1} · R${activeDrop.ev.rotation || 1})</span>
+              ${activeDrop.info ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${activeDrop.info.row === 'Front' ? 'bg-orange-100 text-orange-900' : 'bg-fuchsia-100 text-fuchsia-900'}">${activeDrop.info.row} Row · ${activeDrop.info.zoneLabel} (${activeDrop.info.x},${activeDrop.info.y})</span>` : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Unmapped</span>'}
+            </div>
+            <div><strong>Logged On:</strong> ${activeDrop.ev.player === 'Team' ? 'Team / Seam' : escapeHtml(`#${activeDrop.ev.player}${activeDrop.ev.playerName ? ' ' + activeDrop.ev.playerName : ''}`)}</div>
+            ${activeDrop.primary ? `<div><strong>Zone ${activeDrop.info.zoneLabel} Covering Player:</strong> <span class="font-bold text-navy-900">#${escapeHtml(activeDrop.primary.number)} ${escapeHtml(activeDrop.primary.name || '')}</span>${activeDrop.seam ? ` <span class="text-slate-500">· Seam with #${escapeHtml(activeDrop.seam.number)} ${escapeHtml(activeDrop.seam.name || '')} (Z${activeDrop.info.seamZoneNum})</span>` : ''}</div>` : ''}
+          </div>
+        ` : '';
+
+        contentEl.innerHTML = `
+          <div class="lg:col-span-6 space-y-2">
+            <div class="text-center text-[10px] font-extrabold uppercase tracking-widest text-white bg-navy-900 rounded-t-xl py-1.5 px-2">
+              Net — Our Side of Court (Tap Any Marker)
+            </div>
+            <div class="relative w-full aspect-[4/3] -mt-2 rounded-b-xl border-2 border-navy-900 overflow-hidden bg-amber-50 shadow-inner">
+              <div class="absolute inset-0 grid grid-cols-3 grid-rows-2 pointer-events-none">${cellsHtml}</div>
+              ${markersHtml}
+            </div>
+            ${mappedDrops.length > 1 ? `
+              <div class="flex flex-wrap items-center gap-1">
+                ${mappedDrops.map(d => `
+                  <button type="button" data-nocov-marker="${d.markerNum}" class="nocov-pin-btn px-2 py-0.5 rounded-lg text-[10px] font-bold border ${activeDrop && activeDrop.markerNum === d.markerNum ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
+                    #${d.markerNum} S${d.ev.set}R${d.ev.rotation} · ${d.info.row[0]}/${d.info.zoneLabel}
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+          <div class="lg:col-span-6 space-y-3">
+            ${detailHtml}
+            <div class="border border-slate-200 rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-navy-900">Coverage Gaps by Covering Player</span>
+                <span class="text-[11px] font-bold text-slate-500">${stats.total} total</span>
+              </div>
+              <div class="space-y-1.5">${playerRowsHtml}</div>
+            </div>
+          </div>
+        `;
+
+        contentEl.querySelectorAll('.nocov-pin-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedTrendsNoCovMarker = Number(btn.dataset.nocovMarker);
+            renderNoCoverageMap(events);
+          });
+        });
+      }
+
+      // ---------- Live Courtside No-Coverage Picker Modal ----------
+      let noCovModalState = { initialPlayer: 'Team', courtMap: {}, dropInfo: null };
+
+      function renderNoCovModalBody() {
+        const zonesEl = document.getElementById('noCovCourtZones');
+        const pinEl = document.getElementById('noCovCourtPin');
+        const readoutEl = document.getElementById('noCovReadout');
+        const logPlayerBtn = document.getElementById('noCovLogPlayerBtn');
+        const cm = noCovModalState.courtMap || {};
+        const info = noCovModalState.dropInfo;
+
+        const cells = [
+          { z: 4, row: 'Front', pos: 'Front Left' },
+          { z: 3, row: 'Front', pos: 'Front Mid' },
+          { z: 2, row: 'Front', pos: 'Front Right' },
+          { z: 5, row: 'Back', pos: 'Back Left' },
+          { z: 6, row: 'Back', pos: 'Back Mid' },
+          { z: 1, row: 'Back', pos: 'Back Right' }
+        ];
+        zonesEl.innerHTML = cells.map(c => {
+          const num = cm[c.z] || '';
+          const nm = num ? getPlayerName(num) : '';
+          const isSel = info && info.zoneNum === c.z;
+          return `
+            <div class="border border-navy-900/20 p-2 flex flex-col justify-between ${c.row === 'Front' ? 'bg-orange-100/50 border-b-2 border-b-navy-900/45' : 'bg-fuchsia-100/35'} ${isSel ? 'ring-2 ring-inset ring-amber-500 bg-amber-100/75' : ''}">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold text-navy-900/80">Z${c.z}</span>
+                <span class="text-[9px] font-bold uppercase text-slate-500">${c.row}</span>
+              </div>
+              <div class="text-center">
+                ${num ? `<span class="inline-block text-[10px] font-extrabold text-navy-900 bg-white/90 border border-slate-200 rounded-md px-1.5 py-0.5 max-w-full truncate">#${escapeHtml(num)}${nm ? ' ' + escapeHtml(nm) : ''}</span>` : `<span class="text-[10px] text-slate-400">${c.pos}</span>`}
+              </div>
+              <div></div>
+            </div>
+          `;
+        }).join('');
+
+        if (info) {
+          pinEl.style.left = `${info.x}%`;
+          pinEl.style.top = `${info.y}%`;
+          pinEl.classList.remove('hidden', 'bg-orange-500', 'bg-fuchsia-600');
+          pinEl.classList.add(info.row === 'Front' ? 'bg-orange-500' : 'bg-fuchsia-600');
+
+          const zoneNumPlayer = cm[info.zoneNum] || '';
+          const zonePlayerName = zoneNumPlayer ? getPlayerName(zoneNumPlayer) : '';
+          const seamNumPlayer = info.seamZoneNum ? (cm[info.seamZoneNum] || '') : '';
+          const seamPlayerName = seamNumPlayer ? getPlayerName(seamNumPlayer) : '';
+          const targetPlayer = zoneNumPlayer || (noCovModalState.initialPlayer !== 'Team' ? noCovModalState.initialPlayer : 'Team');
+          const targetLabel = targetPlayer === 'Team'
+            ? 'Team'
+            : `#${targetPlayer}${getPlayerName(targetPlayer) ? ' ' + getPlayerName(targetPlayer) : ''}`;
+
+          readoutEl.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="font-extrabold text-navy-900">Drop Spot: ${info.row} Row · ${info.zoneLabel} (${info.x},${info.y})</span>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${info.row === 'Front' ? 'bg-orange-100 text-orange-900' : 'bg-fuchsia-100 text-fuchsia-900'}">${info.row} Row</span>
+            </div>
+            <div>
+              <strong>Covering Player (${info.zoneLabel}):</strong>
+              ${zoneNumPlayer ? `<span class="font-bold text-navy-900">#${escapeHtml(zoneNumPlayer)} ${escapeHtml(zonePlayerName)}</span>` : '<span class="text-slate-500">Not set on Court tab</span>'}
+              ${seamNumPlayer ? `<span class="text-slate-500"> · Seam with #${escapeHtml(seamNumPlayer)} ${escapeHtml(seamPlayerName)} (Z${info.seamZoneNum})</span>` : ''}
+            </div>
+          `;
+          logPlayerBtn.textContent = `Log No Cov (-1) · ${targetLabel} (${info.row} ${info.zoneLabel})`;
+        } else {
+          pinEl.classList.add('hidden');
+          const fallbackLabel = noCovModalState.initialPlayer === 'Team'
+            ? 'Team'
+            : `#${noCovModalState.initialPlayer}${getPlayerName(noCovModalState.initialPlayer) ? ' ' + getPlayerName(noCovModalState.initialPlayer) : ''}`;
+          readoutEl.innerHTML = `<div class="text-slate-600">Tap anywhere on the court above to mark where the ball dropped (Front Row <strong>Z4·Z3·Z2</strong> or Back Row <strong>Z5·Z6·Z1</strong>), or tap <strong>Quick Log</strong> to skip.</div>`;
+          logPlayerBtn.textContent = `Log No Cov (-1) · ${fallbackLabel}`;
+        }
+      }
+
+      function openNoCovModal(initialPlayer) {
+        const cm = getActiveCourtMap(state.activeSet, state.activeRotation);
+        let defaultInfo = null;
+        if (initialPlayer && initialPlayer !== 'Team') {
+          for (let z = 1; z <= 6; z++) {
+            if (String(cm[z]) === String(initialPlayer)) {
+              const c = NO_COV_ZONE_CENTERS[z];
+              defaultInfo = zoneInfoFromCoords(c.x, c.y);
+              break;
+            }
+          }
+        }
+        noCovModalState = { initialPlayer: initialPlayer || 'Team', courtMap: cm, dropInfo: defaultInfo };
+        const sub = document.getElementById('noCovModalSubtitle');
+        sub.textContent = `Set ${state.activeSet} · R${state.activeRotation} — Tap exact drop point on our court to map Front/Back row & covering player.`;
+        renderNoCovModalBody();
+        document.getElementById('noCovModal').classList.remove('hidden');
+      }
+
+      function closeNoCovModal() {
+        document.getElementById('noCovModal').classList.add('hidden');
+      }
+
       function buildAiAnalysisPrompt(scope) {
         const info = computeCoachingInsights(scope);
         const { title, subtitle, events, sum, rotMap, scopeStreaks } = info;
         const chem = computeLineupChemistry(events);
+        const noCov = computeNoCoverageStats(events);
         const pStats = computePlayerStats(events);
 
         const lines = [
@@ -4606,7 +5023,7 @@
           'Please answer these coaching questions concisely with concrete player names and numbers:',
           '1. Front-Row Chemistry: Which 2-player and 3-player front-row combinations (Z4-Z3-Z2) generate the most points and highest win %, and which combinations get stuck?',
           '2. Back-Row Defense: Which back-row combinations (Z5-Z6-Z1, including Libero) lose the fewest points and minimize Bad Pass / No Coverage breakdowns?',
-          '3. Losing Fewer Points: Where are we bleeding the most points (specific rotations, receive droughts, error types) and what starting 6 or rotation tweaks should we try next game?',
+          '3. Losing Fewer Points & Court Coverage: Where are we bleeding the most points (rotations, receive droughts, Front vs. Back row No-Coverage drop zones, covering players) and what lineup or coverage tweaks should we try next game?',
           '',
           '=== TEAM SUMMARY ===',
           `Score: ${sum.ourPts}-${sum.oppPts} | Spikes: ${sum.centerS + sum.lineS}/${sum.centerF + sum.lineF} (Kill ${sum.killPct}%, Into Blk ${sum.intoBlock})`,
@@ -4657,6 +5074,13 @@
           lines.push('', '=== BACK-ROW DEFENSE — FULL LINES (3, Fewest Pts Lost) ===');
           chem.backLines.slice(0, 8).forEach(c => {
             lines.push(`- ${c.label}: Lost ${c.oppPts}/${c.rallies} (${c.lossPct}% lost, diff ${c.diff > 0 ? '+' + c.diff : c.diff}, BP ${c.badPass}, NC ${c.noCov})`);
+          });
+        }
+        if (noCov.total > 0) {
+          lines.push('', `=== NO-COVERAGE COURT DROPS (Total ${noCov.total}: Front Row ${noCov.front}, Back Row ${noCov.back}${noCov.unmapped ? `, Unmapped ${noCov.unmapped}` : ''}) ===`);
+          lines.push(`Zone counts: Z4=${noCov.byZone[4]}, Z3=${noCov.byZone[3]}, Z2=${noCov.byZone[2]} (Front) | Z5=${noCov.byZone[5]}, Z6=${noCov.byZone[6]}, Z1=${noCov.byZone[1]} (Back)`);
+          noCov.players.forEach(p => {
+            lines.push(`- ${p.label}: ${p.total} drops (Front ${p.front}, Back ${p.back}${p.zones.size ? ', Zones: ' + Array.from(p.zones).join('/') : ''})`);
           });
         }
 
@@ -4737,6 +5161,7 @@
         `).join('');
 
         renderLineupChemistry(events);
+        renderNoCoverageMap(events);
 
         // Set 1 vs Set 2 vs Set 3 comparison
         const setCardsHtml = [1, 2, 3].map(s => {
@@ -5215,7 +5640,41 @@
       document.getElementById('btnOppError').addEventListener('click', () => logEvent('Team', 'Opponent Error', '', 'Our Point', 'Opponent Error (Us)'));
       document.getElementById('btnPointConceded').addEventListener('click', () => logEvent('Team', 'Point Conceded', '', 'Opp Point', 'Point Conceded (Opp)'));
       document.getElementById('btnTeamBadPass').addEventListener('click', () => logEvent('Team', 'Bad Pass', '', 'Point Lost', 'Team Bad Pass (Opp)'));
-      document.getElementById('btnTeamNoCov').addEventListener('click', () => logEvent('Team', 'No Coverage', '', 'Point Lost', 'No Coverage (Opp)'));
+      document.getElementById('btnTeamNoCov').addEventListener('click', () => openNoCovModal('Team'));
+
+      // No-Coverage Court Drop Picker Modal listeners
+      document.getElementById('noCovModalClose').addEventListener('click', closeNoCovModal);
+      document.getElementById('noCovModal').addEventListener('click', e => {
+        if (e.target === document.getElementById('noCovModal')) closeNoCovModal();
+      });
+      document.getElementById('noCovCourtPad').addEventListener('click', e => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const x = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+        const y = Math.max(0, Math.min(100, Math.round(((e.clientY - rect.top) / rect.height) * 100)));
+        noCovModalState.dropInfo = zoneInfoFromCoords(x, y);
+        renderNoCovModalBody();
+      });
+      document.getElementById('noCovLogPlayerBtn').addEventListener('click', () => {
+        const info = noCovModalState.dropInfo;
+        const cm = noCovModalState.courtMap || {};
+        const zoneStr = info ? `${info.row} ${info.zoneLabel} (${info.x},${info.y})` : '';
+        const targetPlayer = (info && cm[info.zoneNum]) || noCovModalState.initialPlayer || 'Team';
+        const lbl = info ? `No Coverage -1 (${info.row} ${info.zoneLabel})` : 'No Coverage -1';
+        closeNoCovModal();
+        logEvent(targetPlayer, 'No Coverage', zoneStr, 'Point Lost', lbl);
+      });
+      document.getElementById('noCovLogTeamBtn').addEventListener('click', () => {
+        const info = noCovModalState.dropInfo;
+        const zoneStr = info ? `${info.row} ${info.zoneLabel} (${info.x},${info.y})` : '';
+        const lbl = info ? `No Coverage -1 (${info.row} ${info.zoneLabel} Seam)` : 'No Coverage (Opp)';
+        closeNoCovModal();
+        logEvent('Team', 'No Coverage', zoneStr, 'Point Lost', lbl);
+      });
+      document.getElementById('noCovQuickSkipBtn').addEventListener('click', () => {
+        const p = noCovModalState.initialPlayer || 'Team';
+        closeNoCovModal();
+        logEvent(p, 'No Coverage', '', 'Point Lost', p === 'Team' ? 'No Coverage (Opp)' : 'No Coverage -1');
+      });
 
       // Filters
       document.getElementById('playerFilterScope').addEventListener('change', renderPlayerStatsTab);
