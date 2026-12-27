@@ -430,6 +430,12 @@
           <select id="trendsScopeSelect" class="text-xs font-bold bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-aqua-500"></select>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="shareCardPngBtn" class="tap-btn px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm" title="Download a WhatsApp-ready visual summary card image (PNG)">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            <span>Share Card (PNG)</span>
+          </button>
           <button type="button" id="shareInsightsBtn" class="tap-btn px-3.5 py-2 rounded-xl bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm" title="Share or copy coaching insights including each rotation's front-row offense line">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
@@ -466,6 +472,32 @@
         <button type="button" id="exitHuddleBtn" class="no-print tap-btn px-4 py-2 rounded-xl bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold">
           Exit Huddle View
         </button>
+      </div>
+
+      <!-- 6-Tab Visual Stats Dashboard (Points · Metrics · Serve · Positions · Players · Lineups) -->
+      <div id="visualStatsCard" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 huddle-card space-y-4 print-break">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div id="visualStatsNav" class="inline-flex flex-wrap items-center gap-1 rounded-full bg-slate-900 p-1 shadow-inner" role="tablist" aria-label="Visual Statistics Views">
+            <button type="button" data-vtab="points" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Points</button>
+            <button type="button" data-vtab="metrics" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Metrics</button>
+            <button type="button" data-vtab="serve" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Serve</button>
+            <button type="button" data-vtab="positions" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Positions</button>
+            <button type="button" data-vtab="players" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Players</button>
+            <button type="button" data-vtab="lineups" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Lineups</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <select id="visualStatsSetFilter" class="text-xs font-bold bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-1.5 text-navy-900">
+              <option value="all">All Sets</option>
+              <option value="1">Set 1</option>
+              <option value="2">Set 2</option>
+              <option value="3">Set 3</option>
+            </select>
+            <select id="visualStatsPlayerFilter" class="text-xs font-bold bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-1.5 text-navy-900">
+              <option value="all">All Players</option>
+            </select>
+          </div>
+        </div>
+        <div id="visualStatsBody" class="space-y-4"></div>
       </div>
 
       <!-- KPI Strip -->
@@ -1070,6 +1102,9 @@
           huddleMode: false,
           reviewScope: 'current',
           chemistryMode: 'pairs',
+          visualStatsTab: 'points',
+          visualStatsSet: 'all',
+          visualStatsPlayer: 'all',
           deepDivePlayer: '',
           settings: {
             countFailedServeAsUnfErr: false
@@ -2424,7 +2459,8 @@
         return (ev.statType === 'Attack' && (ev.outcome === 'Success' || ev.outcome === 'Point')) ||
           (ev.statType === 'Block' && (ev.outcome === 'Kill' || ev.outcome === 'Success')) ||
           (ev.statType === 'Serve' && ev.outcome === 'Ace') ||
-          ev.statType === 'Opponent Error';
+          ev.statType === 'Opponent Error' ||
+          (ev.statType === 'Unknown' && ev.outcome === 'Our Point');
       }
 
       function isScoringOppPoint(ev) {
@@ -2434,7 +2470,8 @@
           ev.statType === 'Bad Pass' ||
           ev.statType === 'No Coverage' ||
           ev.statType === 'Touch Out' ||
-          ev.statType === 'Point Conceded';
+          ev.statType === 'Point Conceded' ||
+          (ev.statType === 'Unknown' && ev.outcome === 'Opp Point');
       }
 
       function getSetServeStartForEvent(ev) {
@@ -3167,8 +3204,8 @@
         const rows = {};
         for (let r = 1; r <= 6; r++) {
           rows[r] = {
-            rotation: r, attackPts: 0, blockPts: 0, aces: 0, oppErr: 0, ourTotal: 0,
-            ptConceded: 0, unfErr: 0, badServe: 0, badPass: 0, noCoverage: 0, touchOut: 0, oppTotal: 0,
+            rotation: r, attackPts: 0, blockPts: 0, aces: 0, oppErr: 0, unknownOur: 0, ourTotal: 0,
+            ptConceded: 0, unfErr: 0, badServe: 0, badPass: 0, noCoverage: 0, touchOut: 0, unknownOpp: 0, oppTotal: 0,
             centerS: 0, centerF: 0, lineS: 0, lineF: 0,
             bestServeRun: 0, worstReceiveRun: 0,
             bestServeFrontRow: [], worstReceiveFrontRow: []
@@ -3195,12 +3232,16 @@
           else if (ev.statType === 'No Coverage') rows[r].noCoverage += 1;
           else if (ev.statType === 'Touch Out') rows[r].touchOut += 1;
           else if (ev.statType === 'Serve' && ev.outcome === 'Fail') rows[r].badServe += 1;
+          else if (ev.statType === 'Unknown') {
+            if (ev.outcome === 'Our Point') rows[r].unknownOur += 1;
+            else if (ev.outcome === 'Opp Point') rows[r].unknownOpp += 1;
+          }
         });
 
         const streaks = computeServeStreaks(events);
         for (let r = 1; r <= 6; r++) {
-          rows[r].ourTotal = rows[r].attackPts + rows[r].blockPts + rows[r].aces + rows[r].oppErr;
-          rows[r].oppTotal = rows[r].ptConceded + rows[r].unfErr + rows[r].badServe + rows[r].badPass + rows[r].noCoverage + rows[r].touchOut;
+          rows[r].ourTotal = rows[r].attackPts + rows[r].blockPts + rows[r].aces + rows[r].oppErr + rows[r].unknownOur;
+          rows[r].oppTotal = rows[r].ptConceded + rows[r].unfErr + rows[r].badServe + rows[r].badPass + rows[r].noCoverage + rows[r].touchOut + rows[r].unknownOpp;
           rows[r].bestServeRun = streaks.bestServeRunByRot[r] || 0;
           rows[r].worstReceiveRun = streaks.worstReceiveRunByRot[r] || 0;
           rows[r].bestServeFrontRow = streaks.bestServeFrontRowByRot[r] || [];
@@ -3211,8 +3252,8 @@
 
       function summarizeEvents(events) {
         let attackPts = 0, attacks = 0, centerS = 0, centerF = 0, lineS = 0, lineF = 0;
-        let blockS = 0, blockF = 0, blockKill = 0, blockSoft = 0, blockIneff = 0, intoBlock = 0, serveS = 0, serveF = 0;
-        let oppErr = 0, ptConceded = 0, unfErr = 0, badPass = 0, noCoverage = 0, touchOut = 0;
+        let blockS = 0, blockF = 0, blockKill = 0, blockSoft = 0, blockIneff = 0, intoBlock = 0, serveS = 0, serveInPlay = 0, serveF = 0;
+        let oppErr = 0, ptConceded = 0, unfErr = 0, badPass = 0, noCoverage = 0, touchOut = 0, unknownOur = 0, unknownOpp = 0;
 
         events.forEach(ev => {
           const isSuccess = ev.outcome === 'Success' || ev.outcome === 'Point';
@@ -3228,25 +3269,31 @@
           } else if (ev.statType === 'Serve') {
             if (ev.outcome === 'Ace') serveS++;
             else if (ev.outcome === 'Fail') serveF++;
-            // Legacy 'Success' treated as neutral (non-scoring)
+            else if (ev.outcome === 'Success' || ev.outcome === 'In Play') serveInPlay++;
           } else if (ev.statType === 'Opponent Error') oppErr++;
           else if (ev.statType === 'Point Conceded') ptConceded++;
           else if (ev.statType === 'Unforced Error') unfErr++;
           else if (ev.statType === 'Bad Pass') badPass++;
           else if (ev.statType === 'No Coverage') noCoverage++;
           else if (ev.statType === 'Touch Out') touchOut++;
+          else if (ev.statType === 'Unknown') {
+            if (ev.outcome === 'Our Point') unknownOur++;
+            else if (ev.outcome === 'Opp Point') unknownOpp++;
+          }
         });
 
         const earnedPts = attackPts + blockS + serveS;
         const givenPts = unfErr + serveF + badPass + noCoverage + touchOut;
-        const ourPts = earnedPts + oppErr;
-        const oppPts = ptConceded + unfErr + serveF + badPass + noCoverage + touchOut;
+        const ourPts = earnedPts + oppErr + unknownOur;
+        const oppPts = ptConceded + unfErr + serveF + badPass + noCoverage + touchOut + unknownOpp;
 
         return {
           attackPts, attacks, centerS, centerF, lineS, lineF,
-          blockS, blockF, blockKill, blockSoft, blockIneff, intoBlock, serveS, serveF,
-          oppErr, ptConceded, unfErr, badPass, noCoverage, touchOut, earnedPts, givenPts, ourPts, oppPts,
+          blockS, blockF, blockKill, blockSoft, blockIneff, intoBlock, serveS, serveInPlay, serveF,
+          oppErr, ptConceded, unfErr, badPass, noCoverage, touchOut, unknownOur, unknownOpp,
+          earnedPts, givenPts, ourPts, oppPts,
           killPct: pctNum(centerS + lineS, centerS + centerF + lineS + lineF),
+          attackConversionPct: pctNum(attackPts, attacks),
           centerPct: pctNum(centerS, centerS + centerF),
           linePct: pctNum(lineS, lineS + lineF)
         };
@@ -5154,6 +5201,732 @@
         }
       }
 
+      // ---------- 6-Tab Visual Stats Dashboard (Points · Metrics · Serve · Positions · Players · Lineups) ----------
+      function buildDonutSvg(pct, size, strokeColor, trackColor, textColor) {
+        const p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+        const s = size || 108;
+        const sw = Math.max(8, Math.round(s * 0.11));
+        const r = (s - sw) / 2;
+        const circ = 2 * Math.PI * r;
+        const offset = circ * (1 - p / 100);
+        return `
+          <svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" class="shrink-0">
+            <circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${trackColor || 'rgba(15,23,42,0.14)'}" stroke-width="${sw}" />
+            <circle cx="${s / 2}" cy="${s / 2}" r="${r}" fill="none" stroke="${strokeColor || '#0f172a'}" stroke-width="${sw}"
+              stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"
+              transform="rotate(-90 ${s / 2} ${s / 2})" />
+            <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle"
+              fill="${textColor || '#0f172a'}" font-size="${Math.round(s * 0.23)}" font-weight="900">${p}%</text>
+          </svg>
+        `;
+      }
+
+      function computeServeAnalytics(events) {
+        const streaks = computeServeStreaks(events);
+        const byServer = new Map();
+        const ensureSrv = (num, fallbackName) => {
+          const k = String(num || 'Team');
+          if (!byServer.has(k)) {
+            byServer.set(k, {
+              number: k,
+              name: k === 'Team' ? 'Unassigned Server' : (getPlayerName(k) || fallbackName || ''),
+              aces: 0, inPlay: 0, badServes: 0, serveRallies: 0, ptsWonOnServe: 0,
+              bestRun: streaks.bestRunByPlayer[k] || 0
+            });
+          }
+          return byServer.get(k);
+        };
+
+        let side = 'us';
+        let lastSetKey = '';
+        let serveRallies = 0;
+        let ptsWonOnServe = 0;
+        let receiveRallies = 0;
+        let sideOuts = 0;
+
+        events.forEach(ev => {
+          if (ev.statType === 'Substitution') return;
+          const setKey = `${ev.date || ''}|${ev.match || ''}|S${ev.set}`;
+          if (setKey !== lastSetKey) {
+            side = getSetServeStartForEvent(ev);
+            lastSetKey = setKey;
+          }
+          if (ev._serveBefore === 'us' || ev._serveBefore === 'opp') {
+            side = ev._serveBefore;
+          }
+
+          const rot = Math.min(6, Math.max(1, Number(ev.rotation) || 1));
+          let srvNum = '';
+          if (ev.statType === 'Serve' && ev.player && ev.player !== 'Team') {
+            srvNum = String(ev.player);
+          } else {
+            try {
+              const evLu = getLineupsForEvent(ev);
+              const cm = evLu ? getActiveCourtMapFromLineups(evLu, Number(ev.set) || 1, rot) : {};
+              if (cm && cm[1]) srvNum = String(cm[1]);
+            } catch (e) {}
+          }
+
+          if (ev.statType === 'Serve') {
+            const rec = ensureSrv(srvNum || ev.player || 'Team', ev.playerName);
+            if (ev.outcome === 'Ace') rec.aces += 1;
+            else if (ev.outcome === 'Fail') rec.badServes += 1;
+            else rec.inPlay += 1;
+          }
+
+          const ourPt = isScoringOurPoint(ev);
+          const oppPt = isScoringOppPoint(ev);
+          if (!ourPt && !oppPt) return;
+
+          if (side === 'us') {
+            serveRallies += 1;
+            const rec = ensureSrv(srvNum || 'Team', '');
+            rec.serveRallies += 1;
+            if (ourPt) {
+              ptsWonOnServe += 1;
+              rec.ptsWonOnServe += 1;
+            } else {
+              side = 'opp';
+            }
+          } else {
+            receiveRallies += 1;
+            if (ourPt) {
+              sideOuts += 1;
+              side = 'us';
+            }
+          }
+        });
+
+        const servers = Array.from(byServer.values())
+          .filter(s => s.serveRallies > 0 || s.aces > 0 || s.badServes > 0 || s.inPlay > 0)
+          .sort((a, b) => (b.ptsWonOnServe - a.ptsWonOnServe) || (b.aces - a.aces) || (b.bestRun - a.bestRun));
+
+        return {
+          serveRallies,
+          ptsWonOnServe,
+          servePointWinPct: pctNum(ptsWonOnServe, serveRallies),
+          receiveRallies,
+          sideOuts,
+          sideOutPct: pctNum(sideOuts, receiveRallies),
+          bestOverall: streaks.bestOverall,
+          worstReceiveOverall: streaks.worstReceiveOverall,
+          servers
+        };
+      }
+
+      function computePositionStats(events) {
+        const zones = {};
+        const labels = {
+          4: { label: 'Front Left', row: 'Front' },
+          3: { label: 'Front Mid', row: 'Front' },
+          2: { label: 'Front Right', row: 'Front' },
+          5: { label: 'Back Left', row: 'Back' },
+          6: { label: 'Back Mid', row: 'Back' },
+          1: { label: 'Back Right · Srv', row: 'Back' }
+        };
+        [1, 2, 3, 4, 5, 6].forEach(z => {
+          zones[z] = {
+            zone: z,
+            label: labels[z].label,
+            row: labels[z].row,
+            attacks: 0, attackKills: 0, blocks: 0, aces: 0,
+            ptsWon: 0, ptsLost: 0, noCoverage: 0, errors: 0,
+            topPlayerCounts: {}
+          };
+        });
+
+        events.forEach(ev => {
+          if (ev.statType === 'Substitution') return;
+          let zNum = null;
+          if (ev.statType === 'No Coverage') {
+            const parsed = parseNoCoverageZone(ev.zone);
+            if (parsed && parsed.zoneNum) zNum = parsed.zoneNum;
+          }
+          if (!zNum && ev.player && ev.player !== 'Team') {
+            try {
+              const evLu = getLineupsForEvent(ev);
+              const cm = evLu ? getActiveCourtMapFromLineups(evLu, Number(ev.set) || 1, Number(ev.rotation) || 1) : {};
+              for (const z of [1, 2, 3, 4, 5, 6]) {
+                if (cm && String(cm[z]) === String(ev.player)) {
+                  zNum = z;
+                  break;
+                }
+              }
+            } catch (e) {}
+          }
+          if (!zNum && ev.statType === 'Serve') zNum = 1;
+          if (!zNum || !zones[zNum]) return;
+
+          const rec = zones[zNum];
+          const isSuccess = ev.outcome === 'Success' || ev.outcome === 'Point';
+          if (ev.statType === 'Attack') {
+            rec.attacks += 1;
+            if (isSuccess) rec.attackKills += 1;
+          } else if (ev.statType === 'Block' && (ev.outcome === 'Kill' || ev.outcome === 'Success')) {
+            rec.blocks += 1;
+          } else if (ev.statType === 'Serve' && ev.outcome === 'Ace') {
+            rec.aces += 1;
+          } else if (ev.statType === 'No Coverage') {
+            rec.noCoverage += 1;
+          }
+
+          if (isScoringOurPoint(ev)) {
+            rec.ptsWon += 1;
+            if (ev.player && ev.player !== 'Team') {
+              rec.topPlayerCounts[ev.player] = (rec.topPlayerCounts[ev.player] || 0) + 1;
+            }
+          } else if (isScoringOppPoint(ev)) {
+            rec.ptsLost += 1;
+            if (ev.statType !== 'Point Conceded') rec.errors += 1;
+          }
+        });
+
+        return zones;
+      }
+
+      function renderVisualStatsDashboard(scopeEvents) {
+        const body = document.getElementById('visualStatsBody');
+        const setSel = document.getElementById('visualStatsSetFilter');
+        const playerSel = document.getElementById('visualStatsPlayerFilter');
+        if (!body || !setSel || !playerSel) return;
+
+        const activeVTab = state.visualStatsTab || 'points';
+        document.querySelectorAll('#visualStatsNav .vtab-btn').forEach(btn => {
+          const isAct = btn.dataset.vtab === activeVTab;
+          btn.className = isAct
+            ? 'vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition bg-lime-300 text-slate-950 shadow-sm'
+            : 'vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition text-slate-200 hover:text-white';
+        });
+
+        // Populate player filter
+        const prevP = state.visualStatsPlayer || 'all';
+        const seenNums = new Set();
+        const playerOpts = [{ num: 'all', label: 'All Players' }];
+        state.roster.forEach(p => {
+          if (!seenNums.has(String(p.number))) {
+            seenNums.add(String(p.number));
+            playerOpts.push({ num: String(p.number), label: `#${p.number} ${p.name || ''}`.trim() });
+          }
+        });
+        scopeEvents.forEach(ev => {
+          if (ev.player && ev.player !== 'Team' && !seenNums.has(String(ev.player))) {
+            seenNums.add(String(ev.player));
+            playerOpts.push({ num: String(ev.player), label: `#${ev.player} ${ev.playerName || ''}`.trim() });
+          }
+        });
+        playerSel.innerHTML = playerOpts.map(o => `<option value="${escapeHtml(o.num)}">${escapeHtml(o.label)}</option>`).join('');
+        playerSel.value = seenNums.has(prevP) ? prevP : 'all';
+        state.visualStatsPlayer = playerSel.value;
+        setSel.value = state.visualStatsSet || 'all';
+
+        const setFiltered = state.visualStatsSet === 'all'
+          ? scopeEvents
+          : scopeEvents.filter(e => String(e.set) === String(state.visualStatsSet));
+        const activeEvents = state.visualStatsPlayer === 'all'
+          ? setFiltered
+          : setFiltered.filter(e => String(e.player) === String(state.visualStatsPlayer));
+
+        const sum = summarizeEvents(activeEvents);
+        const setSum = summarizeEvents(setFiltered);
+        const serveInfo = computeServeAnalytics(setFiltered);
+
+        if (!scopeEvents.length) {
+          body.innerHTML = `<div class="rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center text-sm text-slate-500">Log events in the match to populate the 6-tab Visual Stats Dashboard.</div>`;
+          return;
+        }
+
+        const filterLabel = `${state.visualStatsSet === 'all' ? 'All Sets' : 'Set ' + state.visualStatsSet} · ${state.visualStatsPlayer === 'all' ? 'Full Team' : formatPlayerShort(state.visualStatsPlayer)}`;
+
+        if (activeVTab === 'points') {
+          const ourTotal = sum.ourPts;
+          const ourRows = [
+            { label: 'Attack', count: sum.attackPts, bar: 'bg-orange-500' },
+            { label: 'Block', count: sum.blockKill, bar: 'bg-lime-500' },
+            { label: 'Serve (Ace)', count: sum.serveS, bar: 'bg-sky-400' },
+            { label: 'Opponent Error', count: sum.oppErr, bar: 'bg-amber-400' },
+            { label: 'Unknown', count: sum.unknownOur, bar: 'bg-slate-400' }
+          ];
+          const topOur = ourRows.slice().sort((a, b) => b.count - a.count)[0];
+          const topOurPct = ourTotal ? Math.round((topOur.count / ourTotal) * 100) : 0;
+
+          const oppTotal = sum.oppPts;
+          const oppRows = [
+            { label: 'Point Conceded', count: sum.ptConceded, bar: 'bg-rose-500' },
+            { label: 'Unforced Error', count: sum.unfErr, bar: 'bg-red-600' },
+            { label: 'No Coverage', count: sum.noCoverage, bar: 'bg-fuchsia-600' },
+            { label: 'Bad Pass', count: sum.badPass, bar: 'bg-orange-600' },
+            { label: 'Touch Out', count: sum.touchOut, bar: 'bg-amber-600' },
+            { label: 'Bad Serve', count: sum.serveF, bar: 'bg-pink-500' },
+            ...(sum.unknownOpp > 0 ? [{ label: 'Unknown', count: sum.unknownOpp, bar: 'bg-slate-400' }] : [])
+          ];
+          const topOpp = oppRows.slice().sort((a, b) => b.count - a.count)[0];
+          const topOppPct = oppTotal ? Math.round((topOpp.count / oppTotal) * 100) : 0;
+
+          const renderBarRows = (rows, total) => rows.map(r => {
+            const pct = total ? ((r.count / total) * 100) : 0;
+            const pctTxt = total ? (pct % 1 === 0 ? `${pct.toFixed(0)}%` : `${pct.toFixed(1)}%`) : '0%';
+            return `
+              <div class="grid grid-cols-12 items-center gap-2 text-xs sm:text-sm">
+                <div class="col-span-4 font-bold text-slate-700 truncate">${escapeHtml(r.label)}</div>
+                <div class="col-span-5 h-3.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="${r.bar} h-full rounded-full transition-all" style="width:${Math.max(r.count > 0 ? 4 : 0, Math.round(pct))}%"></div>
+                </div>
+                <div class="col-span-3 text-right font-extrabold tabular-nums text-navy-900">
+                  ${r.count} <span class="text-[11px] font-semibold text-slate-500">(${pctTxt})</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          body.innerHTML = `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="rounded-2xl border border-slate-200 bg-slate-50/40 p-4 flex flex-col justify-between gap-4">
+                <div class="space-y-3">
+                  <div>
+                    <h3 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight">Where did our points come from?</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">${ourTotal} points won · ${escapeHtml(filterLabel)}</p>
+                  </div>
+                  <div class="space-y-2.5">${renderBarRows(ourRows, ourTotal)}</div>
+                </div>
+                <div class="rounded-2xl bg-orange-400/90 text-slate-950 px-4 py-3 flex items-center justify-between gap-2 shadow-sm">
+                  <span class="text-xs sm:text-sm font-extrabold">${ourTotal ? `${topOurPct}% of our points came from ${escapeHtml(topOur.label)}` : 'No points scored in this filter yet'}</span>
+                  <span class="text-xl sm:text-2xl font-black tabular-nums">${ourTotal ? topOurPct + '%' : '—'}</span>
+                </div>
+              </div>
+
+              <div class="rounded-2xl border border-slate-200 bg-slate-50/40 p-4 flex flex-col justify-between gap-4">
+                <div class="space-y-3">
+                  <div>
+                    <h3 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight">Where did we lose points?</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">${oppTotal} opponent points · ${escapeHtml(filterLabel)}</p>
+                  </div>
+                  <div class="space-y-2.5">${renderBarRows(oppRows, oppTotal)}</div>
+                </div>
+                <div class="rounded-2xl bg-rose-100 border border-rose-200 text-rose-950 px-4 py-3 flex items-center justify-between gap-2">
+                  <span class="text-xs sm:text-sm font-extrabold">${oppTotal ? `${topOppPct}% of lost points came from ${escapeHtml(topOpp.label)}` : 'Zero opponent points in this filter'}</span>
+                  <span class="text-xl sm:text-2xl font-black tabular-nums">${oppTotal ? topOppPct + '%' : '0%'}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (activeVTab === 'metrics') {
+          const dugOrFail = Math.max(0, sum.attacks - sum.attackPts - sum.intoBlock);
+          const earnedShare = pctNum(sum.earnedPts, sum.ourPts);
+          const setBreakdown = [1, 2, 3].map(s => {
+            const evs = scopeEvents.filter(e => Number(e.set) === s && (state.visualStatsPlayer === 'all' || String(e.player) === String(state.visualStatsPlayer)));
+            const ss = summarizeEvents(evs);
+            return { s, kills: ss.attackPts, total: ss.attacks, pct: ss.attackConversionPct };
+          });
+
+          body.innerHTML = `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-6 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 text-slate-950 p-5 flex flex-col justify-between gap-4 shadow-sm">
+                <div>
+                  <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-900/75">${escapeHtml(filterLabel)}</div>
+                  <h3 class="text-xl sm:text-2xl font-black tracking-tight mt-0.5">How many attacks turned into points?</h3>
+                </div>
+                <div class="flex items-center justify-between gap-4">
+                  <div>
+                    <div class="text-3xl sm:text-4xl font-black tabular-nums">${sum.attackPts} <span class="text-lg font-extrabold opacity-80">of ${sum.attacks}</span></div>
+                    <div class="text-xs sm:text-sm font-bold text-slate-900/80 mt-0.5">tagged attacks converted</div>
+                    <div class="flex flex-wrap gap-1.5 mt-3 text-[11px] font-extrabold">
+                      <span class="px-2 py-0.5 rounded-full bg-white/40">Kills: ${sum.attackPts}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-white/40">Dug/In-Play: ${dugOrFail}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-white/40">Into Blk: ${sum.intoBlock}</span>
+                    </div>
+                  </div>
+                  ${buildDonutSvg(sum.attackConversionPct, 118, '#0f172a', 'rgba(255,255,255,0.45)', '#0f172a')}
+                </div>
+                <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-900/15 text-center">
+                  ${setBreakdown.map(sb => `
+                    <div class="rounded-xl bg-white/30 px-2 py-1.5">
+                      <div class="text-[10px] font-extrabold uppercase">Set ${sb.s}</div>
+                      <div class="text-sm font-black tabular-nums">${sb.total ? sb.pct + '%' : '—'}</div>
+                      <div class="text-[10px] font-bold opacity-80">${sb.kills}/${sb.total}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center justify-between text-center gap-2">
+                  <div class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Side-Out %</div>
+                  ${buildDonutSvg(serveInfo.sideOutPct, 96, '#0d9488', '#e2e8f0', '#0f172a')}
+                  <div class="text-[11px] font-bold text-slate-600">${serveInfo.sideOuts}/${serveInfo.receiveRallies} receive rallies won</div>
+                </div>
+                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center justify-between text-center gap-2">
+                  <div class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Serve Pt Win %</div>
+                  ${buildDonutSvg(serveInfo.servePointWinPct, 96, '#0284c7', '#e2e8f0', '#0f172a')}
+                  <div class="text-[11px] font-bold text-slate-600">${serveInfo.ptsWonOnServe}/${serveInfo.serveRallies} pts won on serve</div>
+                </div>
+                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center justify-between text-center gap-2">
+                  <div class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Earned Share</div>
+                  ${buildDonutSvg(earnedShare, 96, '#16a34a', '#e2e8f0', '#0f172a')}
+                  <div class="text-[11px] font-bold text-slate-600">${sum.earnedPts}/${sum.ourPts} pts earned directly</div>
+                </div>
+                <div class="sm:col-span-3 rounded-2xl border border-slate-200 bg-white p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span class="font-extrabold text-navy-900">Placement Kill Rates:</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-900 font-bold">Center: ${sum.centerS}/${sum.centerS + sum.centerF} (${sum.centerPct}%)</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-900 font-bold">Line: ${sum.lineS}/${sum.lineS + sum.lineF} (${sum.linePct}%)</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 font-bold">Block Kills: ${sum.blockKill} (Soft ${sum.blockSoft})</span>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (activeVTab === 'serve') {
+          const totalSrvEvents = setSum.serveS + setSum.serveInPlay + setSum.serveF;
+          const serveInPct = totalSrvEvents ? pctNum(setSum.serveS + setSum.serveInPlay, totalSrvEvents) : pctNum(Math.max(0, serveInfo.serveRallies - setSum.serveF), serveInfo.serveRallies);
+          body.innerHTML = `
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div class="rounded-2xl bg-sky-50 border border-sky-200 p-3 text-center">
+                <div class="text-[10px] font-extrabold uppercase text-sky-700">Aces</div>
+                <div class="text-2xl font-black text-sky-950 tabular-nums mt-0.5">${setSum.serveS}</div>
+              </div>
+              <div class="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-center">
+                <div class="text-[10px] font-extrabold uppercase text-rose-700">Bad Serves</div>
+                <div class="text-2xl font-black text-rose-950 tabular-nums mt-0.5">${setSum.serveF}</div>
+              </div>
+              <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 text-center">
+                <div class="text-[10px] font-extrabold uppercase text-emerald-700">Serve-In %</div>
+                <div class="text-2xl font-black text-emerald-950 tabular-nums mt-0.5">${serveInPct}%</div>
+              </div>
+              <div class="rounded-2xl bg-teal-50 border border-teal-200 p-3 text-center">
+                <div class="text-[10px] font-extrabold uppercase text-teal-700">Best Serve Run</div>
+                <div class="text-2xl font-black text-teal-950 tabular-nums mt-0.5">${serveInfo.bestOverall.run || 0}</div>
+                <div class="text-[10px] font-semibold text-teal-800 truncate">${serveInfo.bestOverall.player ? '#' + escapeHtml(serveInfo.bestOverall.player) : '—'}</div>
+              </div>
+              <div class="col-span-2 sm:col-span-1 rounded-2xl bg-amber-50 border border-amber-200 p-3 text-center">
+                <div class="text-[10px] font-extrabold uppercase text-amber-800">Pts Won on Srv</div>
+                <div class="text-2xl font-black text-amber-950 tabular-nums mt-0.5">${serveInfo.servePointWinPct}%</div>
+                <div class="text-[10px] font-semibold text-amber-800">${serveInfo.ptsWonOnServe}/${serveInfo.serveRallies} rallies</div>
+              </div>
+            </div>
+            <div class="overflow-x-auto rounded-2xl border border-slate-200">
+              <table class="w-full text-xs sm:text-sm border-collapse">
+                <thead class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                  <tr>
+                    <th class="py-2 px-3 text-left">Server</th>
+                    <th class="py-2 px-2 text-center">Aces</th>
+                    <th class="py-2 px-2 text-center">Bad Srv</th>
+                    <th class="py-2 px-2 text-center">Srv Rallies</th>
+                    <th class="py-2 px-2 text-center">Pts Won on Srv</th>
+                    <th class="py-2 px-2 text-center">Win %</th>
+                    <th class="py-2 px-2 text-center">Best Run</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  ${serveInfo.servers.length ? serveInfo.servers.map(s => {
+                    const wp = pctNum(s.ptsWonOnServe, s.serveRallies);
+                    return `
+                      <tr class="hover:bg-slate-50">
+                        <td class="py-2 px-3 font-extrabold text-navy-900">${s.number === 'Team' ? 'Unassigned' : '#' + escapeHtml(s.number) + (s.name ? ' ' + escapeHtml(s.name) : '')}</td>
+                        <td class="py-2 px-2 text-center font-bold text-sky-700">${s.aces}</td>
+                        <td class="py-2 px-2 text-center font-bold text-rose-700">${s.badServes}</td>
+                        <td class="py-2 px-2 text-center text-slate-700">${s.serveRallies}</td>
+                        <td class="py-2 px-2 text-center font-bold text-emerald-700">${s.ptsWonOnServe}</td>
+                        <td class="py-2 px-2 text-center font-extrabold">${wp}%</td>
+                        <td class="py-2 px-2 text-center"><span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 font-extrabold">${s.bestRun}</span></td>
+                      </tr>
+                    `;
+                  }).join('') : `<tr><td colspan="7" class="py-4 text-center text-slate-400">No serve rallies logged in this filter yet.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } else if (activeVTab === 'positions') {
+          const zStats = computePositionStats(setFiltered);
+          const frontZones = [4, 3, 2];
+          const backZones = [5, 6, 1];
+          const frontWon = frontZones.reduce((a, z) => a + zStats[z].ptsWon, 0);
+          const frontLost = frontZones.reduce((a, z) => a + zStats[z].ptsLost, 0);
+          const backWon = backZones.reduce((a, z) => a + zStats[z].ptsWon, 0);
+          const backLost = backZones.reduce((a, z) => a + zStats[z].ptsLost, 0);
+
+          const renderZoneCard = (z) => {
+            const r = zStats[z];
+            const net = r.ptsWon - r.ptsLost;
+            const kPct = pctNum(r.attackKills, r.attacks);
+            const topP = Object.entries(r.topPlayerCounts).sort((a, b) => b[1] - a[1])[0];
+            return `
+              <div class="rounded-xl border-2 p-3 bg-white/95 flex flex-col justify-between gap-2 ${r.noCoverage >= 2 ? 'border-fuchsia-400' : net > 0 ? 'border-emerald-300' : net < 0 ? 'border-rose-300' : 'border-slate-200'}">
+                <div class="flex items-center justify-between gap-1">
+                  <div>
+                    <span class="inline-block px-1.5 py-0.5 rounded bg-navy-900 text-white text-[10px] font-black">Z${z}</span>
+                    <span class="text-[11px] font-extrabold text-slate-700 ml-1">${escapeHtml(r.label)}</span>
+                  </div>
+                  <span class="text-xs font-black px-2 py-0.5 rounded-full ${net > 0 ? 'bg-emerald-100 text-emerald-800' : net < 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}">${net > 0 ? '+' + net : net}</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1 text-center text-[11px]">
+                  <div class="rounded-lg bg-orange-50 py-1">
+                    <div class="text-[9px] font-bold text-orange-700 uppercase">Kills</div>
+                    <div class="font-black text-orange-950">${r.attackKills}/${r.attacks}</div>
+                  </div>
+                  <div class="rounded-lg bg-emerald-50 py-1">
+                    <div class="text-[9px] font-bold text-emerald-700 uppercase">Won</div>
+                    <div class="font-black text-emerald-950">${r.ptsWon}</div>
+                  </div>
+                  <div class="rounded-lg bg-rose-50 py-1">
+                    <div class="text-[9px] font-bold text-rose-700 uppercase">Lost</div>
+                    <div class="font-black text-rose-950">${r.ptsLost}</div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] font-bold text-slate-500">
+                  <span>Kill ${kPct}%${r.blocks ? ' · Blk ' + r.blocks : ''}${r.aces ? ' · Ace ' + r.aces : ''}</span>
+                  ${r.noCoverage > 0 ? `<span class="px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800 font-extrabold">NC: ${r.noCoverage}</span>` : (topP ? `<span class="text-navy-900">Top: #${escapeHtml(topP[0])}</span>` : '')}
+                </div>
+              </div>
+            `;
+          };
+
+          body.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="font-bold text-slate-700">Court Position Performance (<code class="bg-slate-100 px-1 rounded">Z1–Z6</code> mapped from active rotations &amp; No-Coverage drops)</div>
+              <div class="flex flex-wrap gap-2">
+                <span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 font-extrabold">Front Row (Z4·Z3·Z2): +${frontWon} / -${frontLost}</span>
+                <span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900 font-extrabold">Back Row (Z5·Z6·Z1): +${backWon} / -${backLost}</span>
+              </div>
+            </div>
+            <div class="rounded-2xl border-2 border-navy-900/20 bg-amber-50/70 p-3 space-y-2.5">
+              <div class="text-center text-[10px] font-black uppercase tracking-[0.25em] text-white bg-navy-900 rounded-lg py-1">NET</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">${frontZones.map(renderZoneCard).join('')}</div>
+              <div class="border-t-2 border-dashed border-amber-400/80 my-1"></div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">${backZones.map(renderZoneCard).join('')}</div>
+            </div>
+          `;
+        } else if (activeVTab === 'players') {
+          const pStats = computePlayerStats(setFiltered)
+            .filter(p => p.attacks > 0 || p.blockKill > 0 || p.serveOk > 0 || p.serveFail > 0 || p.unfErr > 0 || p.badPass > 0 || p.noCoverage > 0 || p.touchOut > 0)
+            .sort((a, b) => (b.netImpact - a.netImpact) || (b.attackPts - a.attackPts));
+
+          body.innerHTML = pStats.length ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${pStats.map(p => {
+                const conv = pctNum(p.attackPts, p.attacks);
+                const errs = p.unfErr + p.serveFail + p.badPass + p.noCoverage + p.touchOut;
+                return `
+                  <div class="rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0 space-y-1">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded-lg bg-navy-900 text-white text-xs font-black">#${escapeHtml(p.number)}</span>
+                        <span class="font-extrabold text-sm text-navy-900 truncate">${escapeHtml(p.name || 'Player')}</span>
+                      </div>
+                      <div class="text-[11px] font-bold text-slate-600">
+                        Atk ${p.attackPts}/${p.attacks} · Blk ${p.blockKill} · Ace ${p.serveOk} · Err ${errs}
+                      </div>
+                      <div class="flex flex-wrap gap-1 text-[10px] font-extrabold">
+                        <span class="px-2 py-0.5 rounded-full ${p.netImpact > 0 ? 'bg-emerald-100 text-emerald-800' : p.netImpact < 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700'}">Net ${p.netImpact > 0 ? '+' + p.netImpact : p.netImpact}</span>
+                        ${p.bestServeRun ? `<span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">Run ${p.bestServeRun}</span>` : ''}
+                        ${p.noCoverage ? `<span class="px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-800">NC ${p.noCoverage}</span>` : ''}
+                      </div>
+                    </div>
+                    ${buildDonutSvg(conv, 68, '#f97316', '#e2e8f0', '#0f172a')}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `<div class="rounded-xl bg-slate-50 p-5 text-center text-xs text-slate-400">No individual player actions logged in this filter yet.</div>`;
+        } else if (activeVTab === 'lineups') {
+          const rMap = computeRotationStats(setFiltered);
+          body.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${[1, 2, 3, 4, 5, 6].map(r => {
+                const row = rMap[r];
+                const diff = row.ourTotal - row.oppTotal;
+                const kPct = pctNum(row.centerS + row.lineS, row.centerS + row.centerF + row.lineS + row.lineF);
+                const refSet = state.visualStatsSet === 'all' ? state.activeSet : Number(state.visualStatsSet);
+                const cm = getActiveCourtMap(refSet, r);
+                const front = [4, 3, 2].map(z => cm[z] ? '#' + cm[z] : '—').join(' · ');
+                const back = [5, 6, 1].map(z => cm[z] ? '#' + cm[z] : '—').join(' · ');
+                return `
+                  <div class="rounded-2xl border p-3.5 space-y-2 ${diff > 0 ? 'bg-emerald-50/40 border-emerald-200' : diff < 0 ? 'bg-rose-50/40 border-rose-200' : 'bg-slate-50/60 border-slate-200'}">
+                    <div class="flex items-center justify-between">
+                      <span class="text-sm font-black text-navy-900">Rotation R${r}</span>
+                      <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${diff > 0 ? 'bg-emerald-600 text-white' : diff < 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'}">${row.ourTotal} - ${row.oppTotal} (${diff > 0 ? '+' + diff : diff})</span>
+                    </div>
+                    <div class="text-[11px] font-bold text-slate-700">
+                      <div><span class="text-sky-700">Front:</span> ${escapeHtml(front)}</div>
+                      <div><span class="text-indigo-700">Back:</span> ${escapeHtml(back)}</div>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 text-[10px] font-extrabold pt-1 border-t border-slate-200/70">
+                      <span class="px-2 py-0.5 rounded bg-white border border-slate-200">Kill ${kPct}%</span>
+                      <span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">Srv Run ${row.bestServeRun}</span>
+                      <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">Rec Stuck ${row.worstReceiveRun}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+      }
+
+      function downloadVisualShareCard() {
+        const insights = computeCoachingInsights(state.reviewScope || 'current');
+        const { events, sum, rotMap } = insights;
+        if (!events.length) {
+          showToast('Log at least 1 event before creating a Share Card', 'error');
+          return;
+        }
+        const serveInfo = computeServeAnalytics(events);
+        const pStats = computePlayerStats(events).sort((a, b) => (b.netImpact - a.netImpact) || (b.attackPts - a.attackPts));
+        const topPlayer = pStats[0];
+        const bestRot = Object.values(rotMap).sort((a, b) => (b.ourTotal - b.oppTotal) - (a.ourTotal - a.oppTotal))[0];
+
+        const W = 1080, H = 1280;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        const roundRect = (x, y, w, h, r, fill, stroke) => {
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + w, y, x + w, y + h, r);
+          ctx.arcTo(x + w, y + h, x, y + h, r);
+          ctx.arcTo(x, y + h, x, y, r);
+          ctx.arcTo(x, y, x + w, y, r);
+          ctx.closePath();
+          if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+          if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+        };
+
+        // Background
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, W, H);
+
+        // Header banner
+        roundRect(48, 40, W - 96, 175, 28, '#0b2239');
+        ctx.fillStyle = '#5eead4';
+        ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
+        ctx.fillText('BOSTONET CATCHBALL · MATCH SUMMARY', 88, 96);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 44px system-ui, -apple-system, sans-serif';
+        const titleTxt = state.reviewScope === 'season' ? 'Full Season Summary' : (state.matchName || 'Match Review');
+        ctx.fillText(titleTxt.slice(0, 28), 88, 152);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`${state.matchDate || ''} · ${state.matchTier || ''} · ${events.length} events`, 88, 190);
+
+        // Score pill
+        roundRect(W - 310, 74, 220, 108, 22, '#0ea5e9');
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.font = '900 48px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`${sum.ourPts} - ${sum.oppPts}`, W - 200, 136);
+        ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
+        ctx.fillText('US  vs  OPP', W - 200, 168);
+        ctx.textAlign = 'left';
+
+        // Card 1: Where did our points come from?
+        roundRect(48, 245, W - 96, 430, 28, '#ffffff', '#e2e8f0');
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 36px system-ui, -apple-system, sans-serif';
+        ctx.fillText('Where did our points come from?', 88, 306);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`Breakdown of ${sum.ourPts} total points won`, 88, 342);
+
+        const bars = [
+          { label: 'Attack', count: sum.attackPts, color: '#f97316' },
+          { label: 'Block', count: sum.blockKill, color: '#84cc16' },
+          { label: 'Serve (Ace)', count: sum.serveS, color: '#38bdf8' },
+          { label: 'Opponent Error', count: sum.oppErr, color: '#f59e0b' },
+          { label: 'Unknown', count: sum.unknownOur, color: '#94a3b8' }
+        ];
+        bars.forEach((b, idx) => {
+          const y = 394 + idx * 52;
+          const pct = sum.ourPts ? Math.round((b.count / sum.ourPts) * 100) : 0;
+          ctx.fillStyle = '#334155';
+          ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
+          ctx.fillText(b.label, 88, y);
+          roundRect(320, y - 20, 480, 24, 12, '#f1f5f9');
+          if (b.count > 0) roundRect(320, y - 20, Math.max(24, Math.round(4.8 * pct)), 24, 12, b.color);
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '900 24px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText(`${b.count} (${pct}%)`, W - 88, y);
+          ctx.textAlign = 'left';
+        });
+
+        // Card 2: Attack Conversion Hero (Orange)
+        roundRect(48, 705, W - 96, 300, 28, '#fb923c');
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 34px system-ui, -apple-system, sans-serif';
+        ctx.fillText('How many attacks turned into points?', 88, 768);
+        ctx.font = '900 72px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`${sum.attackPts} of ${sum.attacks}`, 88, 868);
+        ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`tagged attacks converted · Kill % (Ctr/Line): ${sum.killPct}%`, 88, 916);
+        ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`Side-Out ${serveInfo.sideOutPct}%  ·  Pts Won on Serve ${serveInfo.servePointWinPct}%  ·  Best Serve Run ${serveInfo.bestOverall.run || 0}`, 88, 964);
+
+        // Donut ring on right side of orange card
+        const cx = W - 205, cy = 860, rad = 86;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 22;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * (sum.attackConversionPct / 100)));
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'center';
+        ctx.font = '900 44px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`${sum.attackConversionPct}%`, cx, cy + 15);
+        ctx.textAlign = 'left';
+
+        // Footer highlights
+        roundRect(48, 1035, (W - 120) / 2, 195, 24, '#ffffff', '#e2e8f0');
+        roundRect(72 + (W - 120) / 2, 1035, (W - 120) / 2, 195, 24, '#ffffff', '#e2e8f0');
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
+        ctx.fillText('TOP IMPACT PLAYER', 84, 1084);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 34px system-ui, -apple-system, sans-serif';
+        ctx.fillText(topPlayer ? `#${topPlayer.number} ${topPlayer.name || ''}`.trim().slice(0, 18) : '—', 84, 1138);
+        ctx.fillStyle = '#0d9488';
+        ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+        ctx.fillText(topPlayer ? `Net ${topPlayer.netImpact >= 0 ? '+' : ''}${topPlayer.netImpact} · ${topPlayer.attackPts} Atk · ${topPlayer.blockKill} Blk` : '', 84, 1184);
+
+        const rx = 108 + (W - 120) / 2;
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
+        ctx.fillText('STRONGEST ROTATION', rx, 1084);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 34px system-ui, -apple-system, sans-serif';
+        ctx.fillText(bestRot ? `Rotation R${bestRot.rotation} (${bestRot.ourTotal}-${bestRot.oppTotal})` : '—', rx, 1138);
+        ctx.fillStyle = '#e11d48';
+        ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`Errors Given: ${sum.givenPts} (NC ${sum.noCoverage} · TO ${sum.touchOut})`, rx, 1184);
+
+        const safeMatch = String(state.matchName || 'match').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'match';
+        const filename = `bostonet-summary-${safeMatch}.png`;
+        canvas.toBlob(blob => {
+          if (!blob) return;
+          const file = new File([blob], filename, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: `${state.matchName || 'Catchball'} Summary` }).catch(() => {
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url; a.download = filename; a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            });
+          } else {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast(`Downloaded ${filename}`, 'success');
+          }
+        }, 'image/png');
+      }
+
       function renderTrendsTab() {
         const scopeSel = document.getElementById('trendsScopeSelect');
         populateScopeSelect(scopeSel, state.reviewScope);
@@ -5162,6 +5935,8 @@
 
         const insights = computeCoachingInsights(scope);
         const { events, sum, rotMap, htmlPoints } = insights;
+
+        renderVisualStatsDashboard(events);
 
         // Huddle header
         const hHeader = document.getElementById('huddleHeader');
@@ -5769,8 +6544,26 @@
       document.getElementById('deepDivePlayerSelect').addEventListener('change', e => {
         state.deepDivePlayer = e.target.value; saveState(); renderTrendsTab();
       });
+      document.getElementById('shareCardPngBtn').addEventListener('click', downloadVisualShareCard);
       document.getElementById('shareInsightsBtn').addEventListener('click', shareCoachingInsights);
       document.getElementById('copyAiPromptBtn').addEventListener('click', copyAiAnalysisPrompt);
+      document.querySelectorAll('#visualStatsNav .vtab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.visualStatsTab = btn.dataset.vtab || 'points';
+          saveState();
+          renderTrendsTab();
+        });
+      });
+      document.getElementById('visualStatsSetFilter').addEventListener('change', e => {
+        state.visualStatsSet = e.target.value;
+        saveState();
+        renderTrendsTab();
+      });
+      document.getElementById('visualStatsPlayerFilter').addEventListener('change', e => {
+        state.visualStatsPlayer = e.target.value;
+        saveState();
+        renderTrendsTab();
+      });
       document.getElementById('chemModePairsBtn').addEventListener('click', () => {
         state.chemistryMode = 'pairs'; saveState(); renderTrendsTab();
       });
