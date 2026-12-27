@@ -398,19 +398,75 @@ export function applyDeterministicLineups(events, meta = {}, rosterList = []) {
   });
 }
 
-export function buildOverlappingWindows(durationSec, windowSec = 45, overlapSec = 6, maxWindows = 45) {
-  const dur = Math.floor(Number(durationSec) || 0);
-  if (dur <= 0) return [];
-  if (dur <= windowSec + 12) {
-    return [{ startSec: 0, endSec: dur, isFinal: true }];
+/**
+ * Parses public/unlisted YouTube URLs (watch, youtu.be, live, shorts, embed, mobile)
+ * into a validated 11-character videoId and canonical watch URL.
+ */
+export function parseYouTubeUrl(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return null;
+  let url;
+  try {
+    url = new URL(s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  let id = '';
+  if (host === 'youtu.be') {
+    id = url.pathname.split('/').filter(Boolean)[0] || '';
+  } else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+    const segs = url.pathname.split('/').filter(Boolean);
+    if (segs[0] === 'watch') {
+      id = url.searchParams.get('v') || '';
+    } else if (['shorts', 'live', 'embed', 'v'].includes(segs[0]) && segs[1]) {
+      id = segs[1];
+    } else if (url.searchParams.get('v')) {
+      id = url.searchParams.get('v') || '';
+    }
+  } else {
+    return null;
+  }
+  id = id.trim();
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
+  return {
+    videoId: id,
+    canonicalUrl: `https://www.youtube.com/watch?v=${id}`
+  };
+}
+
+export function buildOverlappingWindows(
+  durationSec,
+  windowSec = 45,
+  overlapSec = 6,
+  maxWindows = 45,
+  rangeStartSec = 0,
+  rangeEndSec = 0
+) {
+  const startBase = Math.max(0, Math.floor(Number(rangeStartSec) || 0));
+  const rawDur = Math.floor(Number(durationSec) || 0);
+  const rawRangeEnd = Math.floor(Number(rangeEndSec) || 0);
+  const effectiveEnd = rawRangeEnd > startBase
+    ? (rawDur > 0 ? Math.min(rawDur, rawRangeEnd) : rawRangeEnd)
+    : rawDur;
+
+  if (effectiveEnd <= startBase) return [];
+  const totalSpan = effectiveEnd - startBase;
+  const boundedByCustomEnd = rawRangeEnd > startBase && (rawDur <= 0 || rawRangeEnd < rawDur - 3);
+  if (totalSpan <= windowSec + 12) {
+    return [{ startSec: startBase, endSec: effectiveEnd, isFinal: !boundedByCustomEnd }];
   }
   const step = Math.max(18, windowSec - overlapSec);
   const windows = [];
-  for (let start = 0; start < dur - 4 && windows.length < maxWindows; start += step) {
-    const end = Math.min(dur, start + windowSec);
-    const isFinal = end >= dur - 3 || windows.length === maxWindows - 1;
-    windows.push({ startSec: start, endSec: isFinal ? dur : end, isFinal });
-    if (isFinal) break;
+  for (let start = startBase; start < effectiveEnd - 4 && windows.length < maxWindows; start += step) {
+    const end = Math.min(effectiveEnd, start + windowSec);
+    const isLast = end >= effectiveEnd - 3 || windows.length === maxWindows - 1;
+    windows.push({
+      startSec: start,
+      endSec: isLast ? effectiveEnd : end,
+      isFinal: isLast && !boundedByCustomEnd
+    });
+    if (isLast) break;
   }
   return windows;
 }
@@ -499,23 +555,25 @@ export function deduplicateWindowEvents(taggedEvents) {
 }
 
 /**
- * Detects long dead gaps (> thresholdSec without any scoring point) to flag potentially missed rallies.
+ * Detects long dead gaps (> thresholdSec without any scoring point) inside [rangeStartSec, rangeEndSec].
  */
-export function detectCoverageGaps(events, durationSec = 0, thresholdSec = 75) {
+export function detectCoverageGaps(events, durationSec = 0, thresholdSec = 75, rangeStartSec = 0) {
+  const startBase = Math.max(0, Math.floor(Number(rangeStartSec) || 0));
   const scoringSecs = events
     .filter((ev) => isScoringEvent(ev))
     .map((ev) => parseTimestampSec(ev.timestamp))
+    .filter((s) => s >= startBase)
     .sort((a, b) => a - b);
 
   const gaps = [];
   if (!scoringSecs.length) {
-    if (durationSec >= thresholdSec) {
-      gaps.push({ startSec: 0, endSec: Math.round(durationSec), gapSec: Math.round(durationSec) });
+    if (durationSec - startBase >= thresholdSec) {
+      gaps.push({ startSec: startBase, endSec: Math.round(durationSec), gapSec: Math.round(durationSec - startBase) });
     }
     return gaps;
   }
-  if (scoringSecs[0] >= thresholdSec) {
-    gaps.push({ startSec: 0, endSec: scoringSecs[0], gapSec: scoringSecs[0] });
+  if (scoringSecs[0] - startBase >= thresholdSec) {
+    gaps.push({ startSec: startBase, endSec: scoringSecs[0], gapSec: scoringSecs[0] - startBase });
   }
   for (let i = 1; i < scoringSecs.length; i++) {
     const diff = scoringSecs[i] - scoringSecs[i - 1];
@@ -545,11 +603,13 @@ export function parseMediaEndError(err) {
 
 /**
  * Orchestrates overlapping window analysis with automatic retries on transient errors,
- * progressive window discovery when durationSec === 0, chunk-level timestamp normalization,
- * deduplication, deterministic lineups, and coverage gap reporting.
+ * progressive window discovery when durationSec === 0, optional rangeStartSec/rangeEndSec slicing,
+ * chunk-level timestamp normalization, deduplication, deterministic lineups, and coverage gap reporting.
  */
 export async function orchestrateWindowAnalysis({
   durationSec = 0,
+  rangeStartSec = 0,
+  rangeEndSec = 0,
   meta = {},
   rosterList = [],
   callSegment,
@@ -562,6 +622,8 @@ export async function orchestrateWindowAnalysis({
   retryDelayMs = 1500
 }) {
   let realDurationSec = Math.max(0, Number(durationSec) || 0);
+  const startBase = Math.max(0, Math.floor(Number(rangeStartSec) || 0));
+  const customEnd = Math.max(0, Math.floor(Number(rangeEndSec) || 0));
   const summaries = [];
   const taggedEvents = [];
   const failedWindows = [];
@@ -584,14 +646,14 @@ export async function orchestrateWindowAnalysis({
     throw lastErr || new Error('Segment analysis failed after retries.');
   }
 
-  let windows = buildOverlappingWindows(realDurationSec, windowSec, overlapSec, maxWindows);
+  let windows = buildOverlappingWindows(realDurationSec, windowSec, overlapSec, maxWindows, startBase, customEnd);
 
-  if (realDurationSec <= 0) {
-    // Fallback when container duration probe returned 0: step progressively in 45s windows until media end!
+  if (windows.length === 0) {
+    // Fallback when container duration probe returned 0 and no custom end was given: step progressively from startBase!
     const step = Math.max(18, windowSec - overlapSec);
     windows = [];
     for (let idx = 0; idx < maxWindows; idx++) {
-      const startSec = idx * step;
+      const startSec = startBase + idx * step;
       const endSec = startSec + windowSec;
       const w = { startSec, endSec, isFinal: false };
       windows.push(w);
@@ -628,17 +690,18 @@ export async function orchestrateWindowAnalysis({
   } else if (windows.length === 1) {
     const w = windows[0];
     if (onProgress) {
-      await onProgress(`Analyzing match video (${formatMMSS(realDurationSec)}) at 3 FPS...`);
+      await onProgress(`Analyzing match video (${formatMMSS(w.startSec)}–${formatMMSS(w.endSec)}) at 3 FPS...`);
     }
     const res = await callWithRetry(w);
     const chunkEvents = sanitizeEvents(res?.parsed?.events, meta, rosterList);
-    taggedEvents.push(...normalizeChunkTimestamps(chunkEvents, w, realDurationSec));
+    taggedEvents.push(...normalizeChunkTimestamps(chunkEvents, w, realDurationSec || w.endSec));
     if (res?.parsed?.coachSummary) summaries.push(String(res.parsed.coachSummary).trim());
   } else {
     let completed = 0;
     const perWindowResults = new Array(windows.length);
+    const spanLabel = `${formatMMSS(windows[0].startSec)}–${formatMMSS(windows[windows.length - 1].endSec)}`;
     if (onProgress) {
-      await onProgress(`Analyzing full match (${formatMMSS(realDurationSec)}) across ${windows.length} overlapping 45s segments at 3 FPS...`);
+      await onProgress(`Analyzing match (${spanLabel}) across ${windows.length} overlapping 45s segments at 3 FPS...`);
     }
 
     let nextIdx = 0;
@@ -655,7 +718,7 @@ export async function orchestrateWindowAnalysis({
         }
         completed += 1;
         if (onProgress) {
-          await onProgress(`Analyzing full match (${formatMMSS(realDurationSec)}): ${completed}/${windows.length} segments complete (3 FPS)...`);
+          await onProgress(`Analyzing match (${spanLabel}): ${completed}/${windows.length} segments complete (3 FPS)...`);
         }
       }
     };
@@ -675,7 +738,7 @@ export async function orchestrateWindowAnalysis({
         continue;
       }
       const chunkEvents = sanitizeEvents(res.parsed.events, meta, rosterList);
-      taggedEvents.push(...normalizeChunkTimestamps(chunkEvents, res.w, realDurationSec));
+      taggedEvents.push(...normalizeChunkTimestamps(chunkEvents, res.w, realDurationSec || customEnd));
       if (res.parsed.coachSummary) summaries.push(String(res.parsed.coachSummary).trim());
     }
 
@@ -687,7 +750,8 @@ export async function orchestrateWindowAnalysis({
   const deduped = deduplicateWindowEvents(taggedEvents);
   const sanitized = sanitizeEvents(deduped, meta, rosterList);
   const events = applyDeterministicLineups(sanitized, meta, rosterList);
-  const gaps = detectCoverageGaps(events, realDurationSec, 75);
+  const effectiveEnd = customEnd > startBase ? (realDurationSec > 0 ? Math.min(realDurationSec, customEnd) : customEnd) : realDurationSec;
+  const gaps = detectCoverageGaps(events, effectiveEnd, 75, startBase);
   const coverage = {
     segmentsTotal: windows.length,
     segmentsSucceeded: Math.max(0, windows.length - failedWindows.length),
@@ -695,10 +759,10 @@ export async function orchestrateWindowAnalysis({
     gaps
   };
 
-  let coachSummary = summaries.slice(-2).join(' ').slice(0, 1600) || `Extracted ${events.length} plays across ${formatMMSS(realDurationSec || 0)}.`;
+  let coachSummary = summaries.slice(-2).join(' ').slice(0, 1600) || `Extracted ${events.length} plays across ${formatMMSS(effectiveEnd || 0)}.`;
   if (failedWindows.length > 0) {
     coachSummary += ` Warning: ${failedWindows.length}/${windows.length} segment(s) failed (${failedWindows.map((f) => f.label).join(', ')}).`;
   }
 
-  return { events, coachSummary, durationSec: realDurationSec, coverage };
+  return { events, coachSummary, durationSec: realDurationSec || effectiveEnd, coverage };
 }

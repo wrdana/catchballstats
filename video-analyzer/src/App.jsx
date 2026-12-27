@@ -14,6 +14,28 @@ import {
 } from './firebase';
 import VideoRoomStats from './VideoRoomStats';
 import ValidateVsManual from './ValidateVsManual';
+import YouTubeClipPlayer from './YouTubeClipPlayer';
+
+function extractYouTubeId(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  try {
+    const url = new URL(s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`);
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    let id = '';
+    if (host === 'youtu.be') {
+      id = url.pathname.split('/').filter(Boolean)[0] || '';
+    } else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+      const segs = url.pathname.split('/').filter(Boolean);
+      if (segs[0] === 'watch') id = url.searchParams.get('v') || '';
+      else if (['shorts', 'live', 'embed', 'v'].includes(segs[0]) && segs[1]) id = segs[1];
+      else id = url.searchParams.get('v') || '';
+    }
+    return /^[A-Za-z0-9_-]{11}$/.test(id.trim()) ? id.trim() : '';
+  } catch {
+    return '';
+  }
+}
 
 const STAT_TYPES = [
   'Attack',
@@ -234,11 +256,14 @@ export default function App() {
   const [model, setModel] = useState('gemini-3.8-flash');
 
   // Video source state
-  const [videoTab, setVideoTab] = useState('photos'); // 'photos' | 'upload'
+  const [videoTab, setVideoTab] = useState('photos'); // 'photos' | 'youtube' | 'upload'
   const [pickerSession, setPickerSession] = useState(null);
   const [pickedItems, setPickedItems] = useState([]);
   const [pollingPicker, setPollingPicker] = useState(false);
   const [localFile, setLocalFile] = useState(null);
+  const [ytUrl, setYtUrl] = useState('');
+  const [ytRangeStart, setYtRangeStart] = useState('');
+  const [ytRangeEnd, setYtRangeEnd] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [retryingJobId, setRetryingJobId] = useState('');
   const [lastFailedAttempt, setLastFailedAttempt] = useState(null);
@@ -263,14 +288,22 @@ export default function App() {
   const [showCourtMap, setShowCourtMap] = useState(true);
 
   // Rally Clip Studio & Video Room state
-  const [mediaInfo, setMediaInfo] = useState({ available: false, durationSec: 0, videoUrl: '', clipBaseUrl: '' });
+  const [mediaInfo, setMediaInfo] = useState({
+    available: false,
+    sourceType: '',
+    youtubeVideoId: '',
+    youtubeUrl: '',
+    durationSec: 0,
+    videoUrl: '',
+    clipBaseUrl: ''
+  });
   const [showClipPlayer, setShowClipPlayer] = useState(false);
   const [activeClipIdx, setActiveClipIdx] = useState(null);
   const [loopClip, setLoopClip] = useState(true);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [clipCoachHint, setClipCoachHint] = useState('');
   const [reclassifyingClip, setReclassifyingClip] = useState(false);
-  const [videoRoomMode, setVideoRoomMode] = useState('stats'); // 'stats' | 'offense' | 'defense' | 'table'
+  const [videoRoomMode, setVideoRoomMode] = useState('stats'); // 'stats' | 'offense' | 'defense' | 'table' | 'validate'
   const [activePlaylist, setActivePlaylist] = useState(null); // { label, indices: number[] }
   const [useCompatClip, setUseCompatClip] = useState(false);
   const [videoPlayerErr, setVideoPlayerErr] = useState('');
@@ -285,6 +318,7 @@ export default function App() {
 
   const pollTimerRef = useRef(null);
   const videoRef = useRef(null);
+  const ytPlayerRef = useRef(null);
   const clipSectionRef = useRef(null);
   const parsedRoster = useMemo(() => parseRoster(rosterText), [rosterText]);
   const activeJob = useMemo(() => jobs.find((j) => j.id === activeJobId) || jobs[0] || null, [jobs, activeJobId]);
@@ -368,7 +402,15 @@ export default function App() {
     if (!activeJob) {
       setEditEvents([]);
       setHasUnsavedEdits(false);
-      setMediaInfo({ available: false, durationSec: 0, videoUrl: '', clipBaseUrl: '' });
+      setMediaInfo({
+        available: false,
+        sourceType: '',
+        youtubeVideoId: '',
+        youtubeUrl: '',
+        durationSec: 0,
+        videoUrl: '',
+        clipBaseUrl: ''
+      });
       setActiveClipIdx(null);
       return;
     }
@@ -380,8 +422,29 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     async function loadMediaToken() {
-      if (!activeJob || !auth.currentUser || !activeJob.tempObjectPath) {
-        setMediaInfo({ available: false, durationSec: Number(activeJob?.videoDurationSec) || 0, videoUrl: '', clipBaseUrl: '' });
+      const isYt = activeJob?.sourceType === 'youtube' && Boolean(activeJob?.youtubeVideoId);
+      if (!activeJob || !auth.currentUser || (!activeJob.tempObjectPath && !isYt)) {
+        setMediaInfo({
+          available: false,
+          sourceType: activeJob?.sourceType || '',
+          youtubeVideoId: '',
+          youtubeUrl: '',
+          durationSec: Number(activeJob?.videoDurationSec) || 0,
+          videoUrl: '',
+          clipBaseUrl: ''
+        });
+        return;
+      }
+      if (isYt) {
+        setMediaInfo({
+          available: true,
+          sourceType: 'youtube',
+          youtubeVideoId: activeJob.youtubeVideoId,
+          youtubeUrl: activeJob.youtubeUrl || `https://www.youtube.com/watch?v=${activeJob.youtubeVideoId}`,
+          durationSec: Number(activeJob.videoDurationSec) || 0,
+          videoUrl: '',
+          clipBaseUrl: ''
+        });
         return;
       }
       try {
@@ -394,6 +457,9 @@ export default function App() {
         if (!cancelled) {
           setMediaInfo({
             available: Boolean(data.available),
+            sourceType: data.sourceType || activeJob.sourceType || 'gcs',
+            youtubeVideoId: data.youtubeVideoId || '',
+            youtubeUrl: data.youtubeUrl || '',
             durationSec: Number(data.durationSec) || Number(activeJob.videoDurationSec) || 0,
             videoUrl: data.videoUrl || '',
             clipBaseUrl: data.clipBaseUrl || ''
@@ -403,7 +469,7 @@ export default function App() {
     }
     loadMediaToken();
     return () => { cancelled = true; };
-  }, [activeJob?.id, activeJob?.tempObjectPath, activeJob?.status]);
+  }, [activeJob?.id, activeJob?.tempObjectPath, activeJob?.youtubeVideoId, activeJob?.sourceType, activeJob?.status]);
 
   function parseTsSec(ts) {
     const parts = String(ts || '0:00').split(':').map((n) => Number(n) || 0);
@@ -428,6 +494,23 @@ export default function App() {
     return { start, end };
   }
 
+  function seekActivePlayer(startSec) {
+    if (mediaInfo.sourceType === 'youtube') {
+      ytPlayerRef.current?.seekAndPlay?.(startSec);
+      return;
+    }
+    const v = videoRef.current;
+    if (v) {
+      try {
+        v.playbackRate = playbackRate;
+        if (!useCompatClip) {
+          v.currentTime = startSec;
+        }
+        v.play().catch(() => {});
+      } catch {}
+    }
+  }
+
   function playRallyClip(idx, { preservePlaylist = false } = {}) {
     if (!preservePlaylist) setActivePlaylist(null);
     setActiveClipIdx(idx);
@@ -438,17 +521,8 @@ export default function App() {
     const { start } = getClipBounds(ev);
     setTimeout(() => {
       clipSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      const v = videoRef.current;
-      if (v) {
-        try {
-          v.playbackRate = playbackRate;
-          if (!useCompatClip) {
-            v.currentTime = start;
-          }
-          v.play().catch(() => {});
-        } catch {}
-      }
-    }, 80);
+      seekActivePlayer(start);
+    }, 90);
   }
 
   function startPlaylist(playlist) {
@@ -461,15 +535,8 @@ export default function App() {
     const start = ev ? getClipBounds(ev).start : 0;
     setTimeout(() => {
       clipSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      const v = videoRef.current;
-      if (v) {
-        try {
-          v.playbackRate = playbackRate;
-          if (!useCompatClip) v.currentTime = start;
-          v.play().catch(() => {});
-        } catch {}
-      }
-    }, 80);
+      seekActivePlayer(start);
+    }, 90);
   }
 
   function stepClip(delta) {
@@ -491,15 +558,63 @@ export default function App() {
     if (!ev) return;
     const { start, end } = getClipBounds(ev);
     const nextStart = Math.max(0, start + dStart);
-    const maxDur = mediaInfo.durationSec > 0 ? mediaInfo.durationSec : 3600;
+    const maxDur = mediaInfo.durationSec > 0 ? mediaInfo.durationSec : 36000;
     const nextEnd = Math.min(maxDur, Math.max(nextStart + 3, end + dEnd));
     updateEventRow(idx, { clipStartSec: nextStart, clipEndSec: nextEnd });
-    const v = videoRef.current;
-    if (v && activeClipIdx === idx && !useCompatClip) {
-      try {
-        v.currentTime = nextStart;
-        v.play().catch(() => {});
-      } catch {}
+    if (activeClipIdx === idx) {
+      seekActivePlayer(nextStart);
+    }
+  }
+
+  async function handleAnalyzeYouTube() {
+    const vidId = extractYouTubeId(ytUrl);
+    if (!vidId) {
+      notify('error', 'Paste a valid Public or Unlisted YouTube URL (youtube.com/watch?v=... or youtu.be/...).');
+      return;
+    }
+    setAnalyzing(true);
+    setAlertMsg(null);
+    try {
+      const { idToken } = await ensureSignedIn(false);
+      notify('info', 'Connecting directly to YouTube video and analyzing across 3-FPS segments (zero upload needed)...');
+      const resp = await fetch('/api/jobs/analyze-youtube', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          youtubeUrl: ytUrl.trim(),
+          rangeStart: ytRangeStart.trim(),
+          rangeEnd: ytRangeEnd.trim(),
+          matchName,
+          matchDate,
+          tier,
+          setNumber,
+          startingRotation,
+          startingServeSide,
+          ourSide,
+          ourJerseyColor,
+          oppJerseyColor,
+          rosterText,
+          startingLineup,
+          liberoNumber,
+          visualHints,
+          model
+        })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        if (data.jobId) setActiveJobId(data.jobId);
+        throw new Error(data.error || 'YouTube video analysis failed.');
+      }
+      if (data.jobId) setActiveJobId(data.jobId);
+      setHasUnsavedEdits(false);
+      notify('success', `YouTube analysis complete! Extracted ${data.summary?.totalEvents ?? 0} plays (${data.summary?.ourPts ?? 0} - ${data.summary?.oppPts ?? 0}).`);
+    } catch (err) {
+      notify('error', err?.message || 'YouTube analysis failed. Make sure the video is Public or Unlisted.');
+    } finally {
+      setAnalyzing(false);
     }
   }
 
@@ -559,8 +674,10 @@ export default function App() {
 
   async function handleAddMissedRallyAtCurrentTime() {
     if (!activeJob || !mediaInfo.available || reclassifyingClip) return;
-    const v = videoRef.current;
-    const curSec = Math.floor(v?.currentTime || 0);
+    const rawTime = mediaInfo.sourceType === 'youtube'
+      ? (ytPlayerRef.current?.getCurrentTime?.() || 0)
+      : (videoRef.current?.currentTime || 0);
+    const curSec = Math.floor(rawTime);
     const start = Math.max(0, curSec - 8);
     const end = Math.min(mediaInfo.durationSec || (curSec + 4), curSec + 4);
     setReclassifyingClip(true);
@@ -1852,6 +1969,13 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setVideoTab('youtube')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${videoTab === 'youtube' ? 'bg-red-600 text-white' : 'text-slate-600'}`}
+                  >
+                    YouTube
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setVideoTab('upload')}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${videoTab === 'upload' ? 'bg-navy-900 text-white' : 'text-slate-600'}`}
                   >
@@ -1863,7 +1987,7 @@ export default function App() {
               {videoTab === 'photos' ? (
                 <div className="space-y-3">
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Pick a match video straight from your <strong>Google Photos</strong> library—nothing downloads to or re-uploads from your device. Temporary video copies are deleted automatically as soon as analysis finishes.
+                    Pick a match video straight from your <strong>Google Photos</strong> library—nothing downloads to or re-uploads from your device. Temporary video copies stay cached for 24h for clip review and are cleaned up automatically.
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -1936,7 +2060,72 @@ export default function App() {
                     </div>
                   )}
                 </div>
-              ) : (
+              ) : videoTab === 'youtube' ? (() => {
+                const ytPreviewId = extractYouTubeId(ytUrl);
+                return (
+                  <div className="space-y-3">
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Paste any <strong>Public</strong> or <strong>Unlisted</strong> YouTube link—analyzed directly with zero upload wait, and rally clips stay playable indefinitely in the Video Room.
+                    </p>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">YouTube Video URL</label>
+                      <input
+                        type="url"
+                        value={ytUrl}
+                        onChange={(e) => setYtUrl(e.target.value)}
+                        placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500"
+                      />
+                    </div>
+
+                    {ytPreviewId && (
+                      <div className="flex items-center gap-3 p-2 rounded-xl bg-slate-50 border border-slate-200">
+                        <img
+                          src={`https://i.ytimg.com/vi/${ytPreviewId}/hqdefault.jpg`}
+                          alt="YouTube preview"
+                          className="w-24 h-14 object-cover rounded-lg border border-slate-200 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold text-emerald-700">Valid YouTube Video Ready</div>
+                          <div className="text-[11px] font-mono text-slate-500 truncate">ID: {ytPreviewId}</div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Optional Set Start (MM:SS)</label>
+                        <input
+                          type="text"
+                          value={ytRangeStart}
+                          onChange={(e) => setYtRangeStart(e.target.value)}
+                          placeholder="e.g. 00:00 or 18:00"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-xl"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Optional Set End (MM:SS)</label>
+                        <input
+                          type="text"
+                          value={ytRangeEnd}
+                          onChange={(e) => setYtRangeEnd(e.target.value)}
+                          placeholder="Leave blank for full video"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-xl"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={analyzing || !ytPreviewId}
+                      onClick={handleAnalyzeYouTube}
+                      className="w-full px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-sm disabled:opacity-50"
+                    >
+                      {analyzing ? 'Analyzing YouTube Video...' : 'Analyze YouTube Video'}
+                    </button>
+                  </div>
+                );
+              })() : (
                 <div className="space-y-3">
                   <p className="text-xs text-slate-600">
                     Test quickly with a short video clip (`.mp4` or `.mov`) directly from your computer or phone.
@@ -2362,11 +2551,13 @@ export default function App() {
 
                 {/* Rally Clip Player, Cutter & 4-FPS Re-Classifier */}
                 {showClipPlayer && mediaInfo.available && (() => {
+                  const isYouTube = mediaInfo.sourceType === 'youtube' && Boolean(mediaInfo.youtubeVideoId);
                   const curEv = activeClipIdx !== null ? editEvents[activeClipIdx] : null;
                   const bounds = curEv ? getClipBounds(curEv) : { start: 0, end: Math.min(12, mediaInfo.durationSec || 12) };
                   const downloadClipHref = `${mediaInfo.clipBaseUrl}&start=${bounds.start}&end=${bounds.end}&download=1`;
                   const compatClipUrl = `${mediaInfo.clipBaseUrl}&start=${bounds.start}&end=${bounds.end}&compat=1`;
                   const activeVideoSrc = useCompatClip ? compatClipUrl : mediaInfo.videoUrl;
+                  const ytTimestampUrl = isYouTube ? `https://youtu.be/${mediaInfo.youtubeVideoId}?t=${Math.max(0, Math.floor(bounds.start))}` : '';
                   const playlistPos = activePlaylist ? activePlaylist.indices.indexOf(activeClipIdx) : -1;
                   const canPrev = activePlaylist ? playlistPos > 0 : (activeClipIdx !== null && activeClipIdx > 0);
                   const canNext = activePlaylist
@@ -2380,6 +2571,11 @@ export default function App() {
                             <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-aqua-200">
                               Rally Clip Studio {curEv ? `— Rally #${activeClipIdx + 1} (${fmtSec(bounds.start)} – ${fmtSec(bounds.end)})` : '— Full Match Scrubber'}
                             </h3>
+                            {isYouTube && (
+                              <span className="px-2 py-0.5 rounded-full bg-red-600/30 border border-red-400/50 text-red-200 text-[10px] font-extrabold">
+                                YouTube Player
+                              </span>
+                            )}
                             {activePlaylist && (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-500/25 border border-orange-400/50 text-orange-200 text-[11px] font-bold">
                                 <span>{activePlaylist.label} · {playlistPos >= 0 ? `${playlistPos + 1}/${activePlaylist.indices.length}` : ''}</span>
@@ -2395,7 +2591,9 @@ export default function App() {
                             )}
                           </div>
                           <p className="text-[11px] text-slate-300 mt-0.5">
-                            Watch cut rallies in slow-mo, download standalone MP4 clips, re-classify tricky points at <strong>4 FPS</strong>, or scrub to add any missed rally.
+                            {isYouTube
+                              ? 'Watch rallies in slow-mo, share timestamped YouTube links, re-classify tricky points at 4 FPS, or scrub to add any missed rally.'
+                              : 'Watch cut rallies in slow-mo, download standalone MP4 clips, re-classify tricky points at 4 FPS, or scrub to add any missed rally.'}
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -2427,35 +2625,46 @@ export default function App() {
 
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                         <div className="lg:col-span-7 space-y-2">
-                          <video
-                            key={useCompatClip ? compatClipUrl : mediaInfo.videoUrl}
-                            ref={videoRef}
-                            src={activeVideoSrc}
-                            controls
-                            playsInline
-                            preload="metadata"
-                            loop={useCompatClip && loopClip}
-                            onLoadedMetadata={(e) => {
-                              setVideoPlayerErr('');
-                              e.currentTarget.playbackRate = playbackRate;
-                              if (!useCompatClip && curEv) e.currentTarget.currentTime = bounds.start;
-                            }}
-                            onTimeUpdate={(e) => {
-                              if (!useCompatClip && loopClip && curEv && e.currentTarget.currentTime >= bounds.end) {
-                                e.currentTarget.currentTime = bounds.start;
-                              }
-                            }}
-                            onError={() => {
-                              if (!useCompatClip) {
-                                setUseCompatClip(true);
-                                setVideoPlayerErr('Switched automatically to browser-compatible H.264 rally clip mode.');
-                              } else {
-                                setVideoPlayerErr('Could not decode this clip in the browser. You can still use Cut & Download MP4.');
-                              }
-                            }}
-                            className="w-full max-h-[340px] rounded-xl bg-black border border-slate-700"
-                          />
-                          {videoPlayerErr && (
+                          {isYouTube ? (
+                            <YouTubeClipPlayer
+                              ref={ytPlayerRef}
+                              videoId={mediaInfo.youtubeVideoId}
+                              startSec={bounds.start}
+                              endSec={bounds.end}
+                              loopClip={Boolean(loopClip && curEv)}
+                              playbackRate={playbackRate}
+                            />
+                          ) : (
+                            <video
+                              key={useCompatClip ? compatClipUrl : mediaInfo.videoUrl}
+                              ref={videoRef}
+                              src={activeVideoSrc}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              loop={useCompatClip && loopClip}
+                              onLoadedMetadata={(e) => {
+                                setVideoPlayerErr('');
+                                e.currentTarget.playbackRate = playbackRate;
+                                if (!useCompatClip && curEv) e.currentTarget.currentTime = bounds.start;
+                              }}
+                              onTimeUpdate={(e) => {
+                                if (!useCompatClip && loopClip && curEv && e.currentTarget.currentTime >= bounds.end) {
+                                  e.currentTarget.currentTime = bounds.start;
+                                }
+                              }}
+                              onError={() => {
+                                if (!useCompatClip) {
+                                  setUseCompatClip(true);
+                                  setVideoPlayerErr('Switched automatically to browser-compatible H.264 rally clip mode.');
+                                } else {
+                                  setVideoPlayerErr('Could not decode this clip in the browser. You can still use Cut & Download MP4.');
+                                }
+                              }}
+                              className="w-full max-h-[340px] rounded-xl bg-black border border-slate-700"
+                            />
+                          )}
+                          {!isYouTube && videoPlayerErr && (
                             <div className="text-[11px] text-amber-300 font-semibold">{videoPlayerErr}</div>
                           )}
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -2469,24 +2678,26 @@ export default function App() {
                                 />
                                 <span>Loop rally ({fmtSec(bounds.start)}–{fmtSec(bounds.end)})</span>
                               </label>
-                              <div className="inline-flex rounded-lg bg-navy-800 border border-slate-700 p-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => { setUseCompatClip(false); setVideoPlayerErr(''); }}
-                                  className={`px-2 py-0.5 rounded font-bold ${!useCompatClip ? 'bg-sky-600 text-white' : 'text-slate-300 hover:text-white'}`}
-                                  title="Stream full match video with instant seeking"
-                                >
-                                  Full Video
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => { setUseCompatClip(true); setVideoPlayerErr(''); }}
-                                  className={`px-2 py-0.5 rounded font-bold ${useCompatClip ? 'bg-sky-600 text-white' : 'text-slate-300 hover:text-white'}`}
-                                  title="Transcode just this rally to universal H.264 for HEVC/iPhone videos"
-                                >
-                                  H.264 Clip
-                                </button>
-                              </div>
+                              {!isYouTube && (
+                                <div className="inline-flex rounded-lg bg-navy-800 border border-slate-700 p-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => { setUseCompatClip(false); setVideoPlayerErr(''); }}
+                                    className={`px-2 py-0.5 rounded font-bold ${!useCompatClip ? 'bg-sky-600 text-white' : 'text-slate-300 hover:text-white'}`}
+                                    title="Stream full match video with instant seeking"
+                                  >
+                                    Full Video
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => { setUseCompatClip(true); setVideoPlayerErr(''); }}
+                                    className={`px-2 py-0.5 rounded font-bold ${useCompatClip ? 'bg-sky-600 text-white' : 'text-slate-300 hover:text-white'}`}
+                                    title="Transcode just this rally to universal H.264 for HEVC/iPhone videos"
+                                  >
+                                    H.264 Clip
+                                  </button>
+                                </div>
+                              )}
                             </div>
                             <div className="flex items-center gap-1">
                               <span className="text-slate-400">Speed:</span>
@@ -2496,7 +2707,8 @@ export default function App() {
                                   type="button"
                                   onClick={() => {
                                     setPlaybackRate(spd);
-                                    if (videoRef.current) videoRef.current.playbackRate = spd;
+                                    if (isYouTube) ytPlayerRef.current?.setSpeed?.(spd);
+                                    else if (videoRef.current) videoRef.current.playbackRate = spd;
                                   }}
                                   className={`px-2 py-0.5 rounded font-bold ${
                                     playbackRate === spd ? 'bg-aqua-500 text-white' : 'bg-navy-800 text-slate-300 hover:bg-navy-700'
@@ -2549,13 +2761,39 @@ export default function App() {
                                   >
                                     {reclassifyingClip ? 'Checking at 4 FPS...' : 'Re-Classify Clip (4 FPS)'}
                                   </button>
-                                  <a
-                                    href={downloadClipHref}
-                                    download
-                                    className="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold whitespace-nowrap"
-                                  >
-                                    Cut &amp; Download MP4
-                                  </a>
+                                  {isYouTube ? (
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          navigator.clipboard?.writeText(ytTimestampUrl).then(
+                                            () => notify('success', `Copied YouTube link at ${fmtSec(bounds.start)}!`),
+                                            () => notify('error', 'Could not copy link.')
+                                          );
+                                        }}
+                                        className="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold whitespace-nowrap"
+                                      >
+                                        Copy Link ({fmtSec(bounds.start)})
+                                      </button>
+                                      <a
+                                        href={ytTimestampUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="px-2.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold"
+                                        title="Open on YouTube"
+                                      >
+                                        ↗
+                                      </a>
+                                    </div>
+                                  ) : (
+                                    <a
+                                      href={downloadClipHref}
+                                      download
+                                      className="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold whitespace-nowrap"
+                                    >
+                                      Cut &amp; Download MP4
+                                    </a>
+                                  )}
                                 </div>
                               </div>
                             </>
@@ -2882,12 +3120,7 @@ export default function App() {
                                 setUseCompatClip(false);
                                 setTimeout(() => {
                                   clipSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                                  if (videoRef.current) {
-                                    try {
-                                      videoRef.current.currentTime = Math.max(0, g.startSec + 10);
-                                      videoRef.current.play().catch(() => {});
-                                    } catch {}
-                                  }
+                                  seekActivePlayer(Math.max(0, g.startSec + 10));
                                 }, 80);
                               }}
                               className="px-2 py-0.5 rounded-lg bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-extrabold"

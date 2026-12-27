@@ -29,6 +29,7 @@ import {
   parseMediaEndError,
   parseRosterText,
   parseTimestampSec,
+  parseYouTubeUrl,
   sanitizeEvents,
   summarizeEvents
 } from './pipeline.js';
@@ -314,7 +315,51 @@ const CATCHBALL_RESPONSE_SCHEMA = {
   required: ['coachSummary', 'events']
 };
 
-async function runVertexVideoAnalysis({ gcsUri, mimeType, meta, rosterList, model, durationSec = 0, onProgress }) {
+async function fetchYouTubeMetadata(videoId, canonicalUrl) {
+  let title = '';
+  let durationSec = 0;
+  try {
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`;
+    const r = await fetch(oembedUrl, { signal: AbortSignal.timeout(5000) });
+    if (r.ok) {
+      const data = await r.json();
+      if (data?.title) title = String(data.title).trim().slice(0, 200);
+    }
+  } catch {}
+  try {
+    const pageResp = await fetch(canonicalUrl, {
+      signal: AbortSignal.timeout(6000),
+      headers: { 'Accept-Language': 'en-US,en;q=0.9' }
+    });
+    if (pageResp.ok) {
+      const html = await pageResp.text();
+      const lenMatch = html.match(/"lengthSeconds"\s*:\s*"(\d+)"/);
+      if (lenMatch) {
+        const secs = Number(lenMatch[1]);
+        if (Number.isFinite(secs) && secs > 0 && secs < 36000) durationSec = secs;
+      }
+      if (!title) {
+        const tMatch = html.match(/<title>([^<]+)<\/title>/i);
+        if (tMatch) title = tMatch[1].replace(/\s*-\s*YouTube\s*$/i, '').trim().slice(0, 200);
+      }
+    }
+  } catch {}
+  return { title: title || `YouTube (${videoId})`, durationSec };
+}
+
+async function runVertexVideoAnalysis({
+  fileUri,
+  gcsUri,
+  mimeType,
+  meta,
+  rosterList,
+  model,
+  durationSec = 0,
+  rangeStartSec = 0,
+  rangeEndSec = 0,
+  onProgress
+}) {
+  const mediaUri = fileUri || gcsUri;
   const safeMime = mimeType || 'video/mp4';
   const useThinking = model === 'gemini-3.8-flash';
 
@@ -353,7 +398,7 @@ async function runVertexVideoAnalysis({ gcsUri, mimeType, meta, rosterList, mode
           {
             role: 'user',
             parts: [
-              { fileData: { fileUri: gcsUri, mimeType: safeMime }, videoMetadata: buildMeta(windowObj, true) },
+              { fileData: { fileUri: mediaUri, mimeType: safeMime }, videoMetadata: buildMeta(windowObj, true) },
               { text: promptText }
             ]
           }
@@ -379,7 +424,7 @@ async function runVertexVideoAnalysis({ gcsUri, mimeType, meta, rosterList, mode
           {
             role: 'user',
             parts: [
-              { fileData: { fileUri: gcsUri, mimeType: safeMime }, videoMetadata: fallbackMeta },
+              { fileData: { fileUri: mediaUri, mimeType: safeMime }, videoMetadata: fallbackMeta },
               { text: promptText }
             ]
           }
@@ -392,6 +437,8 @@ async function runVertexVideoAnalysis({ gcsUri, mimeType, meta, rosterList, mode
 
   return orchestrateWindowAnalysis({
     durationSec,
+    rangeStartSec,
+    rangeEndSec,
     meta,
     rosterList,
     callSegment: callVideoSegment,
@@ -405,7 +452,8 @@ async function runVertexVideoAnalysis({ gcsUri, mimeType, meta, rosterList, mode
   });
 }
 
-async function reclassifySingleRallyClip({ gcsUri, mimeType, meta, rosterList, startSec, endSec, rotation, serveSide, coachHint }) {
+async function reclassifySingleRallyClip({ fileUri, gcsUri, mimeType, meta, rosterList, startSec, endSec, rotation, serveSide, coachHint }) {
+  const mediaUri = fileUri || gcsUri;
   const safeMime = mimeType || 'video/mp4';
   const s = Math.max(0, Math.floor(Number(startSec) || 0));
   const e = Math.max(s + 4, Math.min(s + 30, Math.ceil(Number(endSec) || (s + 12))));
@@ -426,7 +474,7 @@ async function reclassifySingleRallyClip({ gcsUri, mimeType, meta, rosterList, s
         role: 'user',
         parts: [
           {
-            fileData: { fileUri: gcsUri, mimeType: safeMime },
+            fileData: { fileUri: mediaUri, mimeType: safeMime },
             videoMetadata: { startOffset: `${s}s`, endOffset: `${e}s`, fps: 4 }
           },
           { text: prompt }
@@ -911,7 +959,131 @@ app.post('/api/jobs/upload-analyze', requireAuth, async (req, res) => {
   }
 });
 
-// 4b. Retry or Re-Analyze an Analysis Job (reuses cached temp GCS video when still available, or re-streams from Google Photos)
+// 4a. Analyze Public / Unlisted YouTube Video Directly (Zero Upload / Zero Storage!)
+app.post('/api/jobs/analyze-youtube', requireAuth, async (req, res) => {
+  const jobId = `job_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  const now = new Date().toISOString();
+  const jobRef = db.collection('videoJobs').doc(jobId);
+
+  try {
+    const body = req.body || {};
+    const parsedYt = parseYouTubeUrl(body.youtubeUrl);
+    if (!parsedYt) {
+      return res.status(400).json({ error: 'Enter a valid Public or Unlisted YouTube URL (youtube.com/watch?v=... or youtu.be/...).' });
+    }
+
+    const model = ALLOWED_MODELS.has(body.model) ? body.model : DEFAULT_MODEL;
+    const rangeStartSec = body.rangeStart ? parseTimestampSec(body.rangeStart, 0) : Math.max(0, Number(body.rangeStartSec) || 0);
+    const rangeEndSec = body.rangeEnd ? parseTimestampSec(body.rangeEnd, 0) : Math.max(0, Number(body.rangeEndSec) || 0);
+    if (rangeEndSec > 0 && rangeEndSec <= rangeStartSec) {
+      return res.status(400).json({ error: 'Set End time must be greater than Set Start time.' });
+    }
+
+    const meta = {
+      matchName: String(body.matchName || 'vs. Opponent').trim().slice(0, 120),
+      matchDate: String(body.matchDate || now.slice(0, 10)).trim().slice(0, 32),
+      tier: String(body.tier || 'Gold').trim().slice(0, 32),
+      setNumber: Math.min(3, Math.max(1, Number(body.setNumber) || 1)),
+      startingRotation: Math.min(6, Math.max(1, Number(body.startingRotation) || 1)),
+      startingServeSide: body.startingServeSide === 'opp' ? 'opp' : 'us',
+      startingLineup: body.startingLineup && typeof body.startingLineup === 'object' ? body.startingLineup : {},
+      liberoNumber: String(body.liberoNumber || '').replace(/^#/, '').trim().slice(0, 16),
+      ourSide: body.ourSide === 'far' ? 'far' : 'near',
+      ourJerseyColor: String(body.ourJerseyColor || '').trim().slice(0, 60),
+      oppJerseyColor: String(body.oppJerseyColor || '').trim().slice(0, 60),
+      visualHints: String(body.visualHints || '').trim().slice(0, 1500)
+    };
+    const rosterList = parseRosterText(body.rosterText);
+    const ytMeta = await fetchYouTubeMetadata(parsedYt.videoId, parsedYt.canonicalUrl);
+
+    await jobRef.set({
+      ownerId: req.user.uid,
+      status: 'analyzing',
+      sourceType: 'youtube',
+      youtubeVideoId: parsedYt.videoId,
+      youtubeUrl: parsedYt.canonicalUrl,
+      mimeType: 'video/mp4',
+      tempObjectPath: '',
+      progressMessage: `Connecting to YouTube video "${ytMeta.title}" and preparing 3-FPS segments...`,
+      analysisConfig: {
+        startingRotation: meta.startingRotation,
+        startingServeSide: meta.startingServeSide,
+        startingLineup: meta.startingLineup,
+        liberoNumber: meta.liberoNumber,
+        ourSide: meta.ourSide,
+        ourJerseyColor: meta.ourJerseyColor,
+        oppJerseyColor: meta.oppJerseyColor,
+        visualHints: meta.visualHints,
+        rosterText: String(body.rosterText || '').slice(0, 4000),
+        rangeStartSec,
+        rangeEndSec
+      },
+      matchName: meta.matchName,
+      matchDate: meta.matchDate,
+      tier: meta.tier,
+      setNumber: meta.setNumber,
+      videoFilename: ytMeta.title,
+      model,
+      coachSummary: '',
+      errorMessage: '',
+      events: [],
+      summary: { ourPts: 0, oppPts: 0, totalEvents: 0, reviewCount: 0 },
+      syncedAt: '',
+      createdAt: now,
+      updatedAt: now
+    });
+
+    const { events, coachSummary, durationSec, coverage } = await runVertexVideoAnalysis({
+      fileUri: parsedYt.canonicalUrl,
+      mimeType: 'video/mp4',
+      meta,
+      rosterList,
+      model,
+      durationSec: ytMeta.durationSec,
+      rangeStartSec,
+      rangeEndSec,
+      onProgress: (msg) =>
+        jobRef.update({ progressMessage: String(msg || ''), updatedAt: new Date().toISOString() }).catch(() => {})
+    });
+    const summary = summarizeEvents(events);
+    await jobRef.update({
+      status: 'ready',
+      videoDurationSec: Math.round(durationSec || ytMeta.durationSec || 0),
+      coverage,
+      progressMessage: '',
+      errorMessage: '',
+      coachSummary,
+      events,
+      summary,
+      updatedAt: new Date().toISOString()
+    });
+    return res.json({
+      ok: true,
+      jobId,
+      status: 'ready',
+      summary,
+      coachSummary,
+      events,
+      coverage,
+      videoDurationSec: Math.round(durationSec || ytMeta.durationSec || 0)
+    });
+  } catch (err) {
+    const errMsg = String(err?.message || err || 'YouTube video analysis failed. Make sure the video is Public or Unlisted.').slice(0, 900);
+    await jobRef.set(
+      {
+        ownerId: req.user.uid,
+        status: 'failed',
+        progressMessage: '',
+        errorMessage: errMsg,
+        updatedAt: new Date().toISOString()
+      },
+      { merge: true }
+    ).catch(() => {});
+    return res.status(500).json({ error: errMsg, jobId });
+  }
+});
+
+// 4b. Retry or Re-Analyze an Analysis Job (supports YouTube directly, cached temp GCS video, or re-streaming from Google Photos)
 app.post('/api/jobs/:jobId/retry', requireAuth, async (req, res) => {
   const jobId = String(req.params.jobId || '').trim();
   const jobRef = db.collection('videoJobs').doc(jobId);
@@ -953,6 +1125,62 @@ app.post('/api/jobs/:jobId/retry', requireAuth, async (req, res) => {
     const mimeType = String(job.mimeType || body.mediaItem?.mimeType || 'video/mp4').startsWith('video/')
       ? String(job.mimeType || body.mediaItem?.mimeType || 'video/mp4')
       : 'video/mp4';
+
+    // Direct retry for YouTube jobs (never expires, zero GCS storage needed)
+    if (job.sourceType === 'youtube' && job.youtubeUrl) {
+      const rangeStartSec = Number(savedCfg.rangeStartSec) || 0;
+      const rangeEndSec = Number(savedCfg.rangeEndSec) || 0;
+      await jobRef.update({
+        status: 'analyzing',
+        model,
+        progressMessage: 'Re-analyzing YouTube video across 3-FPS overlapping segments...',
+        errorMessage: '',
+        analysisConfig: {
+          startingRotation: meta.startingRotation,
+          startingServeSide: meta.startingServeSide,
+          startingLineup: meta.startingLineup,
+          liberoNumber: meta.liberoNumber,
+          ourSide: meta.ourSide,
+          ourJerseyColor: meta.ourJerseyColor,
+          oppJerseyColor: meta.oppJerseyColor,
+          visualHints: meta.visualHints,
+          rosterText: rosterText.slice(0, 4000),
+          rangeStartSec,
+          rangeEndSec
+        },
+        updatedAt: new Date().toISOString()
+      });
+      const ytMeta = job.videoDurationSec
+        ? { title: job.videoFilename, durationSec: Number(job.videoDurationSec) || 0 }
+        : await fetchYouTubeMetadata(job.youtubeVideoId || '', job.youtubeUrl);
+      const { events, coachSummary, durationSec, coverage } = await runVertexVideoAnalysis({
+        fileUri: job.youtubeUrl,
+        mimeType: 'video/mp4',
+        meta,
+        rosterList,
+        model,
+        durationSec: ytMeta.durationSec,
+        rangeStartSec,
+        rangeEndSec,
+        onProgress: (msg) =>
+          jobRef.update({ progressMessage: String(msg || ''), updatedAt: new Date().toISOString() }).catch(() => {})
+      });
+      const summary = summarizeEvents(events);
+      succeeded = true;
+      await jobRef.update({
+        status: 'ready',
+        model,
+        videoDurationSec: Math.round(durationSec || ytMeta.durationSec || 0),
+        coverage,
+        progressMessage: '',
+        errorMessage: '',
+        coachSummary,
+        events,
+        summary,
+        updatedAt: new Date().toISOString()
+      });
+      return res.json({ ok: true, jobId, status: 'ready', summary, coachSummary, events, coverage, videoDurationSec: Math.round(durationSec || ytMeta.durationSec || 0) });
+    }
 
     objectPath = String(job.tempObjectPath || '').trim();
     let hasCachedVideo = false;
@@ -1070,7 +1298,7 @@ app.post('/api/jobs/:jobId/retry', requireAuth, async (req, res) => {
   }
 });
 
-// 4c. Get Signed Short-Lived Media & Clip URLs for Rally Playback / Cutting
+// 4c. Get Signed Short-Lived Media & Clip URLs (or YouTube Embed Info) for Rally Playback / Cutting
 app.get('/api/jobs/:jobId/media-token', requireAuth, async (req, res) => {
   try {
     const jobId = String(req.params.jobId || '').trim();
@@ -1079,19 +1307,32 @@ app.get('/api/jobs/:jobId/media-token', requireAuth, async (req, res) => {
     const job = snap.data();
     if (job.ownerId !== req.user.uid) return res.status(403).json({ error: 'Not authorized.' });
 
+    if (job.sourceType === 'youtube' && job.youtubeVideoId) {
+      return res.json({
+        available: true,
+        sourceType: 'youtube',
+        youtubeVideoId: job.youtubeVideoId,
+        youtubeUrl: job.youtubeUrl || `https://www.youtube.com/watch?v=${job.youtubeVideoId}`,
+        durationSec: Number(job.videoDurationSec) || 0,
+        videoUrl: '',
+        clipBaseUrl: ''
+      });
+    }
+
     const objectPath = String(job.tempObjectPath || '').trim();
     if (!objectPath || !objectPath.startsWith(`tmp/${req.user.uid}/`)) {
-      return res.json({ available: false, durationSec: Number(job.videoDurationSec) || 0 });
+      return res.json({ available: false, sourceType: job.sourceType || 'gcs', durationSec: Number(job.videoDurationSec) || 0 });
     }
     const [exists] = await storage.bucket(TEMP_BUCKET).file(objectPath).exists();
     if (!exists) {
-      return res.json({ available: false, durationSec: Number(job.videoDurationSec) || 0 });
+      return res.json({ available: false, sourceType: job.sourceType || 'gcs', durationSec: Number(job.videoDurationSec) || 0 });
     }
     const exp = Date.now() + 2 * 60 * 60 * 1000;
     const sig = signMediaToken(req.user.uid, jobId, exp);
     const qs = `uid=${encodeURIComponent(req.user.uid)}&exp=${exp}&sig=${sig}`;
     return res.json({
       available: true,
+      sourceType: job.sourceType || 'gcs',
       durationSec: Number(job.videoDurationSec) || 0,
       videoUrl: `/api/jobs/${encodeURIComponent(jobId)}/video?${qs}`,
       clipBaseUrl: `/api/jobs/${encodeURIComponent(jobId)}/clip?${qs}`,
@@ -1271,11 +1512,17 @@ app.post('/api/jobs/:jobId/reclassify-clip', requireAuth, async (req, res) => {
     const job = snap.data();
     if (job.ownerId !== req.user.uid) return res.status(403).json({ error: 'Not authorized.' });
 
-    const objectPath = String(job.tempObjectPath || '').trim();
-    if (!objectPath || !objectPath.startsWith(`tmp/${req.user.uid}/`)) {
-      return res.status(410).json({ error: 'Temporary video copy is no longer cached (24h limit).' });
+    let fileUri = '';
+    if (job.sourceType === 'youtube' && job.youtubeUrl) {
+      fileUri = job.youtubeUrl;
+    } else {
+      const objectPath = String(job.tempObjectPath || '').trim();
+      if (!objectPath || !objectPath.startsWith(`tmp/${req.user.uid}/`)) {
+        return res.status(410).json({ error: 'Temporary video copy is no longer cached (24h limit).' });
+      }
+      await assertGcsVideoReady(objectPath);
+      fileUri = `gs://${TEMP_BUCKET}/${objectPath}`;
     }
-    await assertGcsVideoReady(objectPath);
 
     const body = req.body || {};
     const savedCfg = job.analysisConfig && typeof job.analysisConfig === 'object' ? job.analysisConfig : {};
@@ -1298,9 +1545,8 @@ app.post('/api/jobs/:jobId/reclassify-clip', requireAuth, async (req, res) => {
       visualHints: String(savedCfg.visualHints || '')
     };
 
-    const gcsUri = `gs://${TEMP_BUCKET}/${objectPath}`;
     const result = await reclassifySingleRallyClip({
-      gcsUri,
+      fileUri,
       mimeType: job.mimeType || 'video/mp4',
       meta,
       rosterList,

@@ -10,6 +10,7 @@ import {
   normalizeChunkTimestamps,
   orchestrateWindowAnalysis,
   parseTimestampSec,
+  parseYouTubeUrl,
   sanitizeEvents,
   summarizeEvents
 } from '../pipeline.js';
@@ -267,4 +268,42 @@ test('detectCoverageGaps flags long dead stretches without scoring points', () =
   assert.equal(gaps.length, 1);
   assert.equal(gaps[0].startSec, 20);
   assert.equal(gaps[0].endSec, 180);
+});
+
+test('parseYouTubeUrl validates watch, youtu.be, live, shorts, embed, and rejects non-YouTube URLs', () => {
+  assert.deepEqual(parseYouTubeUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s'), {
+    videoId: 'dQw4w9WgXcQ',
+    canonicalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+  });
+  assert.deepEqual(parseYouTubeUrl('https://youtu.be/dQw4w9WgXcQ?si=abc'), {
+    videoId: 'dQw4w9WgXcQ',
+    canonicalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+  });
+  assert.deepEqual(parseYouTubeUrl('https://m.youtube.com/watch?v=dQw4w9WgXcQ'), {
+    videoId: 'dQw4w9WgXcQ',
+    canonicalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+  });
+  assert.deepEqual(parseYouTubeUrl('https://www.youtube.com/live/dQw4w9WgXcQ'), {
+    videoId: 'dQw4w9WgXcQ',
+    canonicalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+  });
+  assert.deepEqual(parseYouTubeUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ'), {
+    videoId: 'dQw4w9WgXcQ',
+    canonicalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+  });
+  assert.equal(parseYouTubeUrl('https://www.facebook.com/watch/?v=12345678901'), null);
+  assert.equal(parseYouTubeUrl('https://youtube.com/watch?v=short'), null);
+  assert.equal(parseYouTubeUrl('not a url'), null);
+});
+
+test('buildOverlappingWindows supports slicing a single set range inside a longer YouTube video', () => {
+  // Set 2 runs from 18:00 (1080s) to 28:00 (1680s) inside a 45-min (2700s) match video
+  const windows = buildOverlappingWindows(2700, 45, 6, 45, 1080, 1680);
+  assert.ok(windows.length >= 15);
+  assert.equal(windows[0].startSec, 1080);
+  assert.equal(windows[windows.length - 1].endSec, 1680);
+  assert.equal(windows[windows.length - 1].isFinal, false, 'Custom end before video end must keep endOffset bounded');
+  for (let s = 1080; s < 1680; s++) {
+    assert.ok(windows.some((w) => s >= w.startSec && s <= w.endSec), `Second ${s} not covered in Set 2 range`);
+  }
 });
