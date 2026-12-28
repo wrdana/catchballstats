@@ -48,7 +48,9 @@ const STAT_TYPES = [
   'Opponent Error',
   'Point Conceded',
   'Unknown',
-  'Substitution'
+  'Substitution',
+  'Timeout',
+  'Set End'
 ];
 
 const OUTCOME_SUGGESTIONS = {
@@ -62,12 +64,16 @@ const OUTCOME_SUGGESTIONS = {
   'Opponent Error': ['Our Point'],
   'Point Conceded': ['Opp Point'],
   Unknown: ['Our Point', 'Opp Point', 'Unclear'],
-  Substitution: ['In: # / Out: #']
+  Substitution: ['In: # / Out: #'],
+  Timeout: ['Our Timeout', 'Opp Timeout', 'Timeout'],
+  'Set End': ['Set Won', 'Set Lost', 'End of Set']
 };
 
 const ZONE_SUGGESTIONS = {
   Attack: ['Center', 'Line', 'Blocked'],
-  Substitution: ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6']
+  Substitution: ['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6'],
+  Timeout: ['~60s', '~45s', '~90s'],
+  'Set End': ['Side Switch', 'Match End']
 };
 
 function todayISO() {
@@ -1337,6 +1343,42 @@ export default function App() {
     setTableSortDir('asc');
   }
 
+  function addBreakAtRange(statType, startSec, endSec) {
+    const s = Math.max(0, Math.round(Number(startSec) || 0));
+    const e = Math.max(s + (statType === 'Set End' ? 90 : 60), Math.round(Number(endSec) || 0));
+    const dur = e - s;
+    const durLabel = dur >= 60
+      ? `~${Math.floor(dur / 60)}m${dur % 60 ? `${String(dur % 60).padStart(2, '0')}s` : ''}`
+      : `~${dur}s`;
+    const prevEv = editEvents
+      .map((ev) => ({ ev, sec: parseTsSec(ev.timestamp) }))
+      .filter((x) => x.sec <= s)
+      .sort((a, b) => b.sec - a.sec)[0]?.ev;
+    const newRow = {
+      id: `brk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: fmtSec(s),
+      clipStartSec: s,
+      clipEndSec: e,
+      date: activeJob?.matchDate || matchDate,
+      match: activeJob?.matchName || matchName,
+      tier: activeJob?.tier || tier,
+      set: Number(prevEv?.set) || Number(activeJob?.setNumber) || setNumber || 1,
+      rotation: Number(prevEv?.rotation) || startingRotation || 1,
+      player: 'Team',
+      playerName: '',
+      statType,
+      zone: durLabel,
+      outcome: statType === 'Set End' ? 'End of Set' : 'Timeout',
+      frontRow: prevEv?.frontRow || '',
+      backRow: prevEv?.backRow || '',
+      confidence: 'high',
+      note: statType === 'Set End' ? 'Players left court / set ended' : 'Players off court (~1 min timeout)'
+    };
+    setEditEvents((prev) => [...prev, newRow]);
+    setDirty(true);
+    notify('success', `Marked ${statType} at ${fmtSec(s)} (${durLabel}). Click "Save Edits" to keep.`);
+  }
+
   const displayedEvents = useMemo(() => {
     const q = tableSearch.trim().toLowerCase();
     const confRank = { low: 0, medium: 1, high: 2 };
@@ -1352,7 +1394,8 @@ export default function App() {
         if (tableKindFilter === 'scoring' && !isOurPoint(ev) && !isOppPoint(ev)) return false;
         if (tableKindFilter === 'our' && !isOurPoint(ev)) return false;
         if (tableKindFilter === 'opp' && !isOppPoint(ev)) return false;
-        if (tableKindFilter === 'nonscoring' && (isOurPoint(ev) || isOppPoint(ev))) return false;
+        if (tableKindFilter === 'nonscoring' && (isOurPoint(ev) || isOppPoint(ev) || ev.statType === 'Timeout' || ev.statType === 'Set End' || ev.statType === 'Substitution')) return false;
+        if (tableKindFilter === 'breaks' && ev.statType !== 'Timeout' && ev.statType !== 'Set End') return false;
         if (tableKindFilter === 'review' && ev.confidence === 'high' && ev.statType !== 'Unknown') return false;
         if (q) {
           const hay = `${ev.timestamp || ''} ${ev.player || ''} ${ev.playerName || ''} ${ev.statType || ''} ${ev.zone || ''} ${ev.outcome || ''} ${ev.note || ''}`.toLowerCase();
@@ -3098,7 +3141,18 @@ export default function App() {
                 {activeJob.coverage && (() => {
                   const cov = activeJob.coverage;
                   const failed = Array.isArray(cov.failedWindows) ? cov.failedWindows : [];
-                  const gaps = Array.isArray(cov.gaps) ? cov.gaps : [];
+                  const rawGaps = Array.isArray(cov.gaps) ? cov.gaps : [];
+                  const breakSpans = editEvents
+                    .filter((e) => e.statType === 'Timeout' || e.statType === 'Set End')
+                    .map((e) => {
+                      const s = parseTsSec(e.timestamp);
+                      const bStart = Number.isFinite(Number(e.clipStartSec)) ? Number(e.clipStartSec) : s;
+                      const bEnd = Number.isFinite(Number(e.clipEndSec)) ? Number(e.clipEndSec) : (s + (e.statType === 'Set End' ? 90 : 60));
+                      return { start: Math.min(s, bStart), end: Math.max(s, bEnd) };
+                    });
+                  const timeoutCount = editEvents.filter((e) => e.statType === 'Timeout').length;
+                  const setEndCount = editEvents.filter((e) => e.statType === 'Set End').length;
+                  const gaps = rawGaps.filter((g) => !breakSpans.some((b) => b.end >= g.startSec - 10 && b.start <= g.endSec + 10));
                   const hasIssue = failed.length > 0 || gaps.length > 0;
                   return (
                     <div className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] ${
@@ -3106,30 +3160,51 @@ export default function App() {
                     }`}>
                       <div className="font-bold">
                         Timeline Coverage: <strong>{cov.segmentsSucceeded}/{cov.segmentsTotal}</strong> segments analyzed
+                        {timeoutCount > 0 && ` · ${timeoutCount} Timeout${timeoutCount === 1 ? '' : 's'}`}
+                        {setEndCount > 0 && ` · ${setEndCount} Set End${setEndCount === 1 ? '' : 's'}`}
                         {failed.length > 0 && ` · ${failed.length} failed (${failed.map((f) => f.label).join(', ')})`}
                         {gaps.length > 0 && ` · ${gaps.length} quiet stretch${gaps.length === 1 ? '' : 'es'} (>75s without a point)`}
                       </div>
-                      {mediaInfo.available && (failed.length > 0 || gaps.length > 0) && (
+                      {(failed.length > 0 || gaps.length > 0) && (
                         <div className="flex flex-wrap items-center gap-1.5">
                           {gaps.slice(0, 4).map((g, gi) => (
-                            <button
-                              key={`gap_${gi}`}
-                              type="button"
-                              onClick={() => {
-                                setActivePlaylist(null);
-                                setActiveClipIdx(null);
-                                setShowClipPlayer(true);
-                                setUseCompatClip(false);
-                                setTimeout(() => {
-                                  clipSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                                  seekActivePlayer(Math.max(0, g.startSec + 10));
-                                }, 80);
-                              }}
-                              className="px-2 py-0.5 rounded-lg bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-extrabold"
-                              title="Jump video player into this quiet stretch to inspect for missed points"
-                            >
-                              ▶ Inspect {fmtSec(g.startSec)}–{fmtSec(g.endSec)}
-                            </button>
+                            <span key={`gap_${gi}`} className="inline-flex items-center gap-1 bg-amber-100/90 border border-amber-300 rounded-lg px-1.5 py-0.5">
+                              {mediaInfo.available && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActivePlaylist(null);
+                                    setActiveClipIdx(null);
+                                    setShowClipPlayer(true);
+                                    setUseCompatClip(false);
+                                    setTimeout(() => {
+                                      clipSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                      seekActivePlayer(Math.max(0, g.startSec + 10));
+                                    }, 80);
+                                  }}
+                                  className="px-1.5 py-0.5 rounded bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-extrabold"
+                                  title="Jump video player into this quiet stretch to inspect for missed points or off-court timeout"
+                                >
+                                  ▶ {fmtSec(g.startSec)}–{fmtSec(g.endSec)}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => addBreakAtRange('Timeout', g.startSec, g.endSec)}
+                                className="px-1.5 py-0.5 rounded bg-teal-600 hover:bg-teal-700 text-white font-bold"
+                                title="Mark this off-court stretch as a Timeout (~1 min)"
+                              >
+                                + Timeout
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => addBreakAtRange('Set End', g.startSec, g.endSec)}
+                                className="px-1.5 py-0.5 rounded bg-purple-600 hover:bg-purple-700 text-white font-bold"
+                                title="Mark this stretch as a Set End / Side Switch"
+                              >
+                                + Set End
+                              </button>
+                            </span>
                           ))}
                         </div>
                       )}
@@ -3184,6 +3259,7 @@ export default function App() {
                       <option value="our">Our Points (+1)</option>
                       <option value="opp">Opponent Points (-1)</option>
                       <option value="nonscoring">Non-Scoring Attempts (0 pt)</option>
+                      <option value="breaks">Timeouts &amp; Set Ends</option>
                       <option value="review">Needs Review / Unknown</option>
                     </select>
                     <input
@@ -3284,6 +3360,8 @@ export default function App() {
                       ) : (
                         displayedEvents.map(({ ev, idx }) => {
                           const isNoCov = ev.statType === 'No Coverage';
+                          const isTimeout = ev.statType === 'Timeout';
+                          const isSetEnd = ev.statType === 'Set End';
                           const isSelectedNoCov = isNoCov && activeDrop && activeDrop.idx === idx;
                           const isPlayingClip = showClipPlayer && activeClipIdx === idx;
                           return (
@@ -3298,13 +3376,17 @@ export default function App() {
                               className={
                                 isPlayingClip
                                   ? 'bg-sky-50 ring-1 ring-inset ring-sky-300'
-                                  : isSelectedNoCov
-                                    ? 'bg-fuchsia-50 ring-1 ring-inset ring-fuchsia-300'
-                                    : ev.confidence === 'low'
-                                      ? 'bg-rose-50/50'
-                                      : ev.confidence === 'medium'
-                                        ? 'bg-amber-50/40'
-                                        : 'hover:bg-slate-50/70'
+                                  : isSetEnd
+                                    ? 'bg-purple-50/80 border-l-4 border-l-purple-600'
+                                    : isTimeout
+                                      ? 'bg-teal-50/75 border-l-4 border-l-teal-500'
+                                      : isSelectedNoCov
+                                        ? 'bg-fuchsia-50 ring-1 ring-inset ring-fuchsia-300'
+                                        : ev.confidence === 'low'
+                                          ? 'bg-rose-50/50'
+                                          : ev.confidence === 'medium'
+                                            ? 'bg-amber-50/40'
+                                            : 'hover:bg-slate-50/70'
                               }
                             >
                               <td className="py-1.5 px-2 font-mono font-bold text-navy-900 whitespace-nowrap">
@@ -3382,6 +3464,10 @@ export default function App() {
                                     const sugOut = (OUTCOME_SUGGESTIONS[st] || [''])[0];
                                     const sugZone = st === 'No Coverage' ? 'Back Z6 (50,75)' : (ZONE_SUGGESTIONS[st] || [''])[0];
                                     const patch = { statType: st, outcome: sugOut, zone: sugZone };
+                                    if (st === 'Timeout' || st === 'Set End') {
+                                      patch.player = 'Team';
+                                      patch.playerName = '';
+                                    }
                                     if (st === 'No Coverage') {
                                       patch.dropX = 50;
                                       patch.dropY = 75;

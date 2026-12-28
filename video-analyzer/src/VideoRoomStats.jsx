@@ -259,7 +259,7 @@ export default function VideoRoomStats({
     };
 
     setItems.forEach(({ ev, idx }) => {
-      if (ev.statType === 'Substitution') return;
+      if (ev.statType === 'Substitution' || ev.statType === 'Timeout' || ev.statType === 'Set End') return;
       const sNum = Number(ev.set) || 1;
       if (lastSet !== null && sNum !== lastSet) {
         side = startingServeSide === 'opp' ? 'opp' : 'us';

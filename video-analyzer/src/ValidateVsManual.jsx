@@ -171,7 +171,7 @@ function tallyEvents(events) {
   };
 
   events.forEach((ev) => {
-    if (!ev || ev.statType === 'Substitution') return;
+    if (!ev || ev.statType === 'Substitution' || ev.statType === 'Timeout' || ev.statType === 'Set End') return;
     if (isOurPt(ev)) c.ourPts += 1;
     else if (isOppPt(ev)) c.oppPts += 1;
 

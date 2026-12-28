@@ -12,8 +12,22 @@ export const ALLOWED_STAT_TYPES = new Set([
   'Opponent Error',
   'Point Conceded',
   'Unknown',
-  'Substitution'
+  'Substitution',
+  'Timeout',
+  'Set End'
 ]);
+
+export function isMatchBreakEvent(ev) {
+  return Boolean(ev && (ev.statType === 'Timeout' || ev.statType === 'Set End'));
+}
+
+export function formatDurationShort(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s < 60) return `~${s}s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return rem ? `~${m}m${String(rem).padStart(2, '0')}s` : `~${m}m`;
+}
 
 export const ZONE_CENTERS = {
   4: { x: 17, y: 25, row: 'Front' },
@@ -200,7 +214,13 @@ export function sanitizeEvents(rawEvents, meta = {}, rosterList = []) {
       ? String(r.statType).trim()
       : 'Unknown';
     let player = String(r.player || 'Team').replace(/^#/, '').trim() || 'Team';
-    if (statType === 'Opponent Error' || statType === 'Point Conceded' || statType === 'Unknown') {
+    if (
+      statType === 'Opponent Error' ||
+      statType === 'Point Conceded' ||
+      statType === 'Unknown' ||
+      statType === 'Timeout' ||
+      statType === 'Set End'
+    ) {
       player = 'Team';
     }
     const frontRow = String(r.frontRow || '').trim().slice(0, 120);
@@ -252,6 +272,8 @@ export function sanitizeEvents(rawEvents, meta = {}, rosterList = []) {
       if (statType === 'Opponent Error') outcome = 'Our Point';
       else if (statType === 'Point Conceded') outcome = 'Opp Point';
       else if (statType === 'Unknown') outcome = 'Our Point';
+      else if (statType === 'Timeout') outcome = 'Timeout';
+      else if (statType === 'Set End') outcome = 'End of Set';
       else if (statType === 'Bad Pass' || statType === 'No Coverage' || statType === 'Touch Out') outcome = 'Point Lost';
       else if (statType === 'Unforced Error') outcome = 'Error';
       else outcome = 'Fail';
@@ -260,18 +282,35 @@ export function sanitizeEvents(rawEvents, meta = {}, rosterList = []) {
       ? String(r.confidence).toLowerCase()
       : (statType === 'Unknown' ? 'low' : 'medium');
 
-    const fallbackTs = Number.isFinite(Number(r.rallyEndSec)) && Number(r.rallyEndSec) > 0
-      ? Number(r.rallyEndSec)
-      : (Number.isFinite(Number(r.rallyStartSec)) ? Number(r.rallyStartSec) : null);
+    const fallbackTs = statType === 'Timeout' || statType === 'Set End'
+      ? (Number.isFinite(Number(r.rallyStartSec)) && Number(r.rallyStartSec) >= 0
+          ? Number(r.rallyStartSec)
+          : (Number.isFinite(Number(r.rallyEndSec)) ? Number(r.rallyEndSec) : null))
+      : (Number.isFinite(Number(r.rallyEndSec)) && Number(r.rallyEndSec) > 0
+          ? Number(r.rallyEndSec)
+          : (Number.isFinite(Number(r.rallyStartSec)) ? Number(r.rallyStartSec) : null));
     const tsSec = parseTimestampSec(r.timestamp, fallbackTs);
     const rawStart = Number(r.clipStartSec ?? r.rallyStartSec);
     const rawEnd = Number(r.clipEndSec ?? r.rallyEndSec);
     const clipStartSec = Number.isFinite(rawStart) && rawStart >= 0
       ? Math.floor(rawStart)
-      : Math.max(0, tsSec - 7);
+      : (statType === 'Timeout' || statType === 'Set End' ? tsSec : Math.max(0, tsSec - 7));
     const clipEndSec = Number.isFinite(rawEnd) && rawEnd > clipStartSec
       ? Math.ceil(rawEnd)
-      : Math.max(clipStartSec + 6, tsSec + 3);
+      : (statType === 'Timeout'
+          ? clipStartSec + 60
+          : statType === 'Set End'
+            ? clipStartSec + 90
+            : Math.max(clipStartSec + 6, tsSec + 3));
+
+    if ((statType === 'Timeout' || statType === 'Set End') && !zone) {
+      const spanSec = clipEndSec - clipStartSec;
+      if (spanSec >= 15) {
+        zone = formatDurationShort(spanSec);
+      } else if (statType === 'Set End') {
+        zone = 'Side Switch';
+      }
+    }
 
     const cleanEv = {
       id: String(r.id || `v_${i + 1}`),
@@ -315,6 +354,8 @@ export function summarizeEvents(events) {
   let attackKills = 0;
   let attackAttempts = 0;
   let unknownCount = 0;
+  let timeoutCount = 0;
+  let setEndCount = 0;
   for (const ev of events) {
     if (isScoringOurPoint(ev)) ourPts += 1;
     else if (isScoringOppPoint(ev)) oppPts += 1;
@@ -323,6 +364,8 @@ export function summarizeEvents(events) {
       if (ev.outcome === 'Success' || ev.outcome === 'Point') attackKills += 1;
     }
     if (ev.statType === 'Unknown') unknownCount += 1;
+    if (ev.statType === 'Timeout') timeoutCount += 1;
+    if (ev.statType === 'Set End') setEndCount += 1;
     if (ev.confidence !== 'high' || ev.statType === 'Unknown') reviewCount += 1;
   }
   return {
@@ -333,7 +376,9 @@ export function summarizeEvents(events) {
     attackKills,
     attackAttempts,
     attackConversionPct: attackAttempts ? Math.round((attackKills / attackAttempts) * 100) : 0,
-    unknownCount
+    unknownCount,
+    timeoutCount,
+    setEndCount
   };
 }
 
@@ -354,18 +399,20 @@ export function getActiveCourtMapForRotation(startingLineup, rotation) {
 export function applyDeterministicLineups(events, meta = {}, rosterList = []) {
   const rosterMap = new Map(rosterList.map((p) => [String(p.number), p.name || '']));
   const hasStarting6 = [1, 2, 3, 4, 5, 6].some((z) => meta.startingLineup && meta.startingLineup[z]);
-  if (!hasStarting6) return events;
 
   let curRot = Math.min(6, Math.max(1, Number(meta.startingRotation) || 1));
   let side = meta.startingServeSide === 'opp' ? 'opp' : 'us';
+  let curSet = Math.min(3, Math.max(1, Number(meta.setNumber) || 1));
 
   return events.map((ev) => {
-    const cm = getActiveCourtMapForRotation(meta.startingLineup, curRot);
+    const evSet = Math.min(3, Math.max(curSet, Number(ev.set) || curSet));
+    const cm = hasStarting6 ? getActiveCourtMapForRotation(meta.startingLineup, curRot) : null;
     const frontRow = cm ? formatRowPlayers([cm[4], cm[3], cm[2]], rosterMap) : ev.frontRow;
     const backRow = cm ? formatRowPlayers([cm[5], cm[6], cm[1]], rosterMap) : ev.backRow;
     const updated = {
       ...ev,
-      rotation: curRot,
+      set: evSet,
+      rotation: hasStarting6 ? curRot : (Number(ev.rotation) || curRot),
       frontRow: frontRow || ev.frontRow,
       backRow: backRow || ev.backRow
     };
@@ -384,7 +431,9 @@ export function applyDeterministicLineups(events, meta = {}, rosterList = []) {
       }
     }
 
-    if (ev.statType !== 'Substitution') {
+    if (ev.statType === 'Set End') {
+      curSet = Math.min(3, evSet + 1);
+    } else if (hasStarting6 && ev.statType !== 'Substitution' && ev.statType !== 'Timeout') {
       if (isScoringOurPoint(updated)) {
         if (side === 'opp') {
           curRot = curRot >= 6 ? 1 : curRot + 1;
@@ -515,12 +564,70 @@ export function deduplicateWindowEvents(taggedEvents) {
 
   const kept = [];
   for (const item of sorted) {
+    const itemBreak = isMatchBreakEvent(item.ev);
+    if (itemBreak) {
+      const curStart = Number.isFinite(Number(item.ev.clipStartSec)) ? Number(item.ev.clipStartSec) : item.sec;
+      const curEnd = Number.isFinite(Number(item.ev.clipEndSec)) ? Number(item.ev.clipEndSec) : (item.sec + (item.ev.statType === 'Set End' ? 90 : 60));
+      let mergedIdx = -1;
+      for (let j = kept.length - 1; j >= 0; j--) {
+        const prev = kept[j];
+        if (isScoringEvent(prev.ev)) break; // Never merge breaks separated by a real scoring rally
+        const dt = Math.abs(item.sec - prev.sec);
+        if (dt > 130) break;
+        if (!isMatchBreakEvent(prev.ev)) continue;
+        const prevStart = Number.isFinite(Number(prev.ev.clipStartSec)) ? Number(prev.ev.clipStartSec) : prev.sec;
+        const prevEnd = Number.isFinite(Number(prev.ev.clipEndSec)) ? Number(prev.ev.clipEndSec) : (prev.sec + (prev.ev.statType === 'Set End' ? 90 : 60));
+        const maxGap = (item.ev.statType === 'Set End' || prev.ev.statType === 'Set End') ? 120 : 85;
+        if (curStart <= prevEnd + 20 || dt <= maxGap) {
+          mergedIdx = j;
+          break;
+        }
+      }
+      if (mergedIdx >= 0) {
+        const prev = kept[mergedIdx];
+        const prevStart = Number.isFinite(Number(prev.ev.clipStartSec)) ? Number(prev.ev.clipStartSec) : prev.sec;
+        const prevEnd = Number.isFinite(Number(prev.ev.clipEndSec)) ? Number(prev.ev.clipEndSec) : prev.sec;
+        const mergedStart = Math.min(prevStart, curStart);
+        const mergedEnd = Math.max(prevEnd, curEnd);
+        const isSetEnd = prev.ev.statType === 'Set End' || item.ev.statType === 'Set End';
+        const statType = isSetEnd ? 'Set End' : 'Timeout';
+        let outcome = prev.ev.outcome;
+        if (isSetEnd) {
+          const candidates = [prev.ev, item.ev].filter((e) => e.statType === 'Set End').map((e) => e.outcome);
+          outcome = candidates.find((o) => o === 'Set Won' || o === 'Set Lost') || candidates[0] || 'End of Set';
+        } else {
+          const candidates = [prev.ev.outcome, item.ev.outcome];
+          outcome = candidates.find((o) => o === 'Our Timeout' || o === 'Opp Timeout') || 'Timeout';
+        }
+        const span = Math.max(0, mergedEnd - mergedStart);
+        const note = (item.ev.note || '').length > (prev.ev.note || '').length ? item.ev.note : prev.ev.note;
+        kept[mergedIdx] = {
+          sec: mergedStart,
+          edgeMargin: Math.max(prev.edgeMargin, item.edgeMargin),
+          ev: {
+            ...prev.ev,
+            statType,
+            outcome,
+            timestamp: formatMMSS(mergedStart),
+            clipStartSec: mergedStart,
+            clipEndSec: mergedEnd,
+            zone: span >= 15 ? formatDurationShort(span) : (prev.ev.zone || item.ev.zone || ''),
+            note
+          }
+        };
+        continue;
+      }
+      kept.push(item);
+      continue;
+    }
+
     const itemScore = isScoringEvent(item.ev);
     let dupIdx = -1;
     for (let j = kept.length - 1; j >= 0; j--) {
       const prev = kept[j];
       const dt = Math.abs(item.sec - prev.sec);
       if (dt > 6) break;
+      if (isMatchBreakEvent(prev.ev)) continue;
       const prevScore = isScoringEvent(prev.ev);
       if (itemScore && prevScore) {
         const sameDir =
@@ -555,7 +662,8 @@ export function deduplicateWindowEvents(taggedEvents) {
 }
 
 /**
- * Detects long dead gaps (> thresholdSec without any scoring point) inside [rangeStartSec, rangeEndSec].
+ * Detects long dead gaps (> thresholdSec without any scoring point) inside [rangeStartSec, rangeEndSec],
+ * excluding stretches already explained by a logged Timeout or Set End break.
  */
 export function detectCoverageGaps(events, durationSec = 0, thresholdSec = 75, rangeStartSec = 0) {
   const startBase = Math.max(0, Math.floor(Number(rangeStartSec) || 0));
@@ -565,27 +673,45 @@ export function detectCoverageGaps(events, durationSec = 0, thresholdSec = 75, r
     .filter((s) => s >= startBase)
     .sort((a, b) => a - b);
 
-  const gaps = [];
+  const breaks = events
+    .filter((ev) => isMatchBreakEvent(ev))
+    .map((ev) => {
+      const s = parseTimestampSec(ev.timestamp);
+      const bStart = Number.isFinite(Number(ev.clipStartSec)) ? Number(ev.clipStartSec) : s;
+      const bEnd = Number.isFinite(Number(ev.clipEndSec)) ? Number(ev.clipEndSec) : (s + (ev.statType === 'Set End' ? 90 : 60));
+      return { start: Math.min(s, bStart), end: Math.max(s, bEnd) };
+    });
+
+  const isExplainedByBreak = (gStart, gEnd) =>
+    breaks.some((b) => b.end >= gStart - 10 && b.start <= gEnd + 10);
+
+  const rawGaps = [];
   if (!scoringSecs.length) {
     if (durationSec - startBase >= thresholdSec) {
-      gaps.push({ startSec: startBase, endSec: Math.round(durationSec), gapSec: Math.round(durationSec - startBase) });
+      rawGaps.push({ startSec: startBase, endSec: Math.round(durationSec), gapSec: Math.round(durationSec - startBase) });
     }
-    return gaps;
-  }
-  if (scoringSecs[0] - startBase >= thresholdSec) {
-    gaps.push({ startSec: startBase, endSec: scoringSecs[0], gapSec: scoringSecs[0] - startBase });
-  }
-  for (let i = 1; i < scoringSecs.length; i++) {
-    const diff = scoringSecs[i] - scoringSecs[i - 1];
-    if (diff >= thresholdSec) {
-      gaps.push({ startSec: scoringSecs[i - 1], endSec: scoringSecs[i], gapSec: diff });
+  } else {
+    if (scoringSecs[0] - startBase >= thresholdSec) {
+      rawGaps.push({ startSec: startBase, endSec: scoringSecs[0], gapSec: scoringSecs[0] - startBase });
+    }
+    for (let i = 1; i < scoringSecs.length; i++) {
+      const diff = scoringSecs[i] - scoringSecs[i - 1];
+      if (diff >= thresholdSec) {
+        rawGaps.push({ startSec: scoringSecs[i - 1], endSec: scoringSecs[i], gapSec: diff });
+      }
+    }
+    if (durationSec > 0 && durationSec - scoringSecs[scoringSecs.length - 1] >= thresholdSec) {
+      const last = scoringSecs[scoringSecs.length - 1];
+      rawGaps.push({ startSec: last, endSec: Math.round(durationSec), gapSec: Math.round(durationSec - last) });
     }
   }
-  if (durationSec > 0 && durationSec - scoringSecs[scoringSecs.length - 1] >= thresholdSec) {
-    const last = scoringSecs[scoringSecs.length - 1];
-    gaps.push({ startSec: last, endSec: Math.round(durationSec), gapSec: Math.round(durationSec - last) });
-  }
-  return gaps;
+
+  return rawGaps
+    .filter((g) => !isExplainedByBreak(g.startSec, g.endSec))
+    .map((g) => ({
+      ...g,
+      suggestedBreak: g.gapSec <= 105 ? 'Timeout' : 'Set End'
+    }));
 }
 
 export function parseMediaEndError(err) {

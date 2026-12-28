@@ -307,3 +307,73 @@ test('buildOverlappingWindows supports slicing a single set range inside a longe
     assert.ok(windows.some((w) => s >= w.startSec && s <= w.endSec), `Second ${s} not covered in Set 2 range`);
   }
 });
+
+test('Timeout and Set End merge cleanly across windows, preserve rotation, increment set, and suppress false gaps', () => {
+  // Simulate a 65s timeout spanning two overlapping 45s windows (01:20–02:25)
+  const rawTagged = [
+    {
+      sec: 65,
+      edgeMargin: 15,
+      ev: { timestamp: '01:05', clipStartSec: 58, clipEndSec: 68, set: 1, player: '7', statType: 'Attack', zone: 'Center', outcome: 'Success', confidence: 'high' }
+    },
+    {
+      sec: 80,
+      edgeMargin: 10,
+      ev: { timestamp: '01:20', clipStartSec: 80, clipEndSec: 115, set: 1, player: 'Team', statType: 'Timeout', zone: '~35s', outcome: 'Timeout', confidence: 'high', note: 'Players walk off court to benches' }
+    },
+    {
+      sec: 110,
+      edgeMargin: 14,
+      ev: { timestamp: '01:50', clipStartSec: 105, clipEndSec: 145, set: 1, player: 'Team', statType: 'Timeout', zone: '~40s', outcome: 'Our Timeout', confidence: 'high', note: 'Our team huddles at bench and returns to same side' }
+    },
+    {
+      sec: 160,
+      edgeMargin: 12,
+      ev: { timestamp: '02:40', clipStartSec: 152, clipEndSec: 163, set: 1, player: 'Team', statType: 'Point Conceded', zone: '', outcome: 'Opp Point', confidence: 'high' }
+    },
+    {
+      sec: 185,
+      edgeMargin: 12,
+      ev: { timestamp: '03:05', clipStartSec: 185, clipEndSec: 295, set: 1, player: 'Team', statType: 'Set End', zone: '~1m50s', outcome: 'Set Won', confidence: 'high', note: 'Teams shake hands and switch sides' }
+    },
+    {
+      sec: 315,
+      edgeMargin: 12,
+      ev: { timestamp: '05:15', clipStartSec: 308, clipEndSec: 318, set: 1, player: '13', statType: 'Serve', zone: '', outcome: 'Ace', confidence: 'high' }
+    }
+  ];
+
+  const deduped = deduplicateWindowEvents(rawTagged);
+  const timeouts = deduped.filter((e) => e.statType === 'Timeout');
+  assert.equal(timeouts.length, 1, 'Overlapping window detections of one timeout must merge into a single Timeout event');
+  assert.equal(timeouts[0].outcome, 'Our Timeout', 'More specific timeout outcome should win on merge');
+  assert.equal(timeouts[0].clipStartSec, 80);
+  assert.equal(timeouts[0].clipEndSec, 145);
+  assert.equal(timeouts[0].zone, '~1m05s');
+
+  const meta = {
+    startingRotation: 1,
+    startingServeSide: 'us',
+    setNumber: 1,
+    startingLineup: { 1: '13', 2: '7', 3: '5', 4: '9', 5: '11', 6: '8' }
+  };
+  const lined = applyDeterministicLineups(deduped, meta, []);
+  const sum = summarizeEvents(lined);
+  assert.equal(sum.ourPts, 2, 'Timeout and Set End must not score points');
+  assert.equal(sum.oppPts, 1);
+  assert.equal(sum.timeoutCount, 1);
+  assert.equal(sum.setEndCount, 1);
+
+  // Rotation stays R1 through Timeout; Set End stays Set 1, and rally after Set End bumps to Set 2
+  assert.equal(lined[1].statType, 'Timeout');
+  assert.equal(lined[1].rotation, 1);
+  assert.equal(lined[2].rotation, 1, 'Timeout must not advance rotation');
+  assert.equal(lined[3].statType, 'Set End');
+  assert.equal(lined[3].set, 1);
+  assert.equal(lined[4].set, 2, 'Events after Set End must increment to Set 2');
+
+  // Neither the 95s gap across the Timeout nor the 155s gap across the Set End should trigger missed-point warnings!
+  const gaps = detectCoverageGaps(lined, 340, 75);
+  assert.equal(gaps.length, 0, 'Explained Timeout and Set End breaks should not be flagged as unexplained coverage gaps');
+});
+

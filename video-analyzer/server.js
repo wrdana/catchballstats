@@ -218,7 +218,10 @@ function buildCatchballPrompt(meta, rosterList, chunkState) {
      • A player touches/deflects an opponent's ball and it flies out of bounds (= Touch Out).
      • Players stop rallying, clap/high-five/huddle briefly, retrieve the ball, and a server walks back to Z1 to serve the next rally.
      • Whenever you see a new serve toss happen, that GUARANTEES the previous rally ended in a point — make sure you logged it!
-4. IGNORE DEAD TIME between points (walking, ball retrieval, huddles, timeouts), and NEVER invent a rally if nobody served or played the ball.
+4. TRACK C — TIMEOUTS & SET ENDS (COURT BREAKS — LOG THESE SO QUIET STRETCHES ARE EXPLAINED!):
+   - **Timeout (\`Timeout | "~60s" | "Our Timeout" / "Opp Timeout" / "Timeout"\`):** When players walk OFF the court toward their sidelines/benches for roughly **40 to 90 seconds (~1 minute)** to huddle with coaches/teammates and then walk back onto the **SAME sides of the net** to continue the same set. Set \`player = "Team"\`, \`timestamp\` = when players begin walking off court, \`rallyStartSec\` = start of walk-off, \`rallyEndSec\` = when players return to court (or segment end if break continues past segment), \`zone\` = approximate duration (e.g. \`"~60s"\`), and note who huddled if visible.
+   - **Set End (\`Set End | "Side Switch" | "Set Won" / "Set Lost" / "End of Set"\`):** When a set finishes — players leave the court for longer (~90+ seconds), celebrate/high-five at the net, **switch sides of the net** (\`near\` ↔ \`far\`), or pack up at match end (typically around 21 or 25 points, or 15 in Set 3). Set \`player = "Team"\`, \`rallyStartSec\` = end of final rally/walk-off, \`rallyEndSec\` = when teams finish switching sides or clip ends, and note whether teams switched sides.
+   - Still NEVER invent fake rallies or fake points during dead time, ball retrieval, timeouts, or huddles!
 5. NEVER guess wildly when a point's ending is blocked from camera view: use \`Unknown | "" | Our Point\` or \`Unknown | "" | Opp Point\` with \`confidence: "low"\` so the coach can review that clip in slow-mo!
 
 === CAMERA & TEAM IDENTIFICATION (EXTREMELY IMPORTANT) ===
@@ -239,7 +242,7 @@ ${rosterLines}
 ${lineupText}
 
 === EXACT CATCHBALL STAT TAXONOMY (DECISION TREE) ===
-Log EVERY Track-A non-scoring attack by OUR team as it happens during a rally, AND log ONE Track-B terminal scoring event when the rally ends:
+Log EVERY Track-A non-scoring attack by OUR team as it happens during a rally, ONE Track-B terminal scoring event when each rally ends, AND any Track-C Timeout or Set End break when players leave the court:
 
 1. OUR TEAM WON THE POINT (+1 Our Point):
    - Attack | Center | Success   -> Our player threw the ball into the middle/center of opponent's court and it scored.
@@ -264,6 +267,10 @@ Log EVERY Track-A non-scoring attack by OUR team as it happens during a rally, A
    - Attack | Blocked | Blocked -> Our throw was blocked at the net by opponent (keep 0 pts; if the block won the point for opponent, also log the terminal Point Conceded).
    - Block  | ""      | Soft    -> Our blocker gets a controlled touch keeping the ball alive.
 
+4. MATCH BREAKS (0 points — COURT EMPTY / OFF-COURT HUDDLE / SET TRANSITION):
+   - Timeout | "~60s"        | "Our Timeout" / "Opp Timeout" / "Timeout" -> player = "Team". Players walk off court to benches/sidelines for ~45–90s (~1 minute) and return to the SAME sides.
+   - Set End | "Side Switch" | "Set Won" / "Set Lost" / "End of Set"     -> player = "Team". Players finish the set, celebrate/shake hands, leave court for ~90s+, and/or switch sides of the net.
+
 === NO-COVERAGE COURT COORDINATES (OUR SIDE OF THE NET) ===
 - dropX: 0 (our left sideline) to 100 (our right sideline): 0-33 = Left (Z4/Z5), 34-66 = Middle (Z3/Z6), 67-100 = Right (Z2/Z1).
 - dropY: 0 (net) to 100 (our back baseline): 0-49 = Front Row (Z4/Z3/Z2), 50-100 = Back Row (Z5/Z6/Z1).
@@ -271,9 +278,9 @@ Log EVERY Track-A non-scoring attack by OUR team as it happens during a rally, A
 
 === RALLY CLIP TIMESTAMPS ===
 For EVERY event, include:
-- rallyStartSec: integer second when the serve toss for this rally started (full-video seconds).
-- rallyEndSec: integer second ~2 seconds after the ball hit the floor/out/whistle (full-video seconds).
-- timestamp: MM:SS of the exact moment this attack or point-ending play occurred (full-video time).
+- rallyStartSec: integer second when the serve toss for this rally (or walk-off for a Timeout/Set End) started (full-video seconds).
+- rallyEndSec: integer second ~2 seconds after the ball hit the floor/out/whistle (or when players return to court for Timeout/Set End) (full-video seconds).
+- timestamp: MM:SS of the exact moment this attack, point-ending play, Timeout start, or Set End occurred (full-video time).
 
 Be honest with confidence ("low" if jersey # is blurry or obscured; never invent a jersey # that is not on our roster).`;
 }
@@ -283,30 +290,30 @@ const CATCHBALL_RESPONSE_SCHEMA = {
   properties: {
     coachSummary: {
       type: Type.STRING,
-      description: 'Concise 2-3 sentence summary of the segment/rally, score flow, and any camera angle caveats.'
+      description: 'Concise 2-3 sentence summary of the segment/rally, score flow, any timeouts/set ends, and any camera angle caveats.'
     },
     events: {
       type: Type.ARRAY,
       items: {
         type: Type.OBJECT,
         properties: {
-          timestamp: { type: Type.STRING, description: 'MM:SS timestamp in full video when this play or point ended' },
-          rallyStartSec: { type: Type.INTEGER, description: 'Integer second in full video when this rally serve began' },
-          rallyEndSec: { type: Type.INTEGER, description: 'Integer second in full video ~2s after this rally ended' },
+          timestamp: { type: Type.STRING, description: 'MM:SS timestamp in full video when this play, point, timeout, or set end occurred' },
+          rallyStartSec: { type: Type.INTEGER, description: 'Integer second in full video when this rally serve or off-court break began' },
+          rallyEndSec: { type: Type.INTEGER, description: 'Integer second in full video ~2s after this rally ended (or when players return after a break)' },
           set: { type: Type.INTEGER, description: 'Set number 1-3' },
           rotation: { type: Type.INTEGER, description: 'Rotation 1-6' },
           player: { type: Type.STRING, description: 'Jersey number (digits only) or Team' },
           playerName: { type: Type.STRING, description: 'Player first name or empty string for Team' },
-          statType: { type: Type.STRING, description: 'One of the exact Catchball Stat Types including Unknown' },
-          zone: { type: Type.STRING, description: 'Center, Line, Blocked, Z1-Z6, Front/Back Z# (x,y) for No Coverage, or empty string' },
-          outcome: { type: Type.STRING, description: 'Exact Catchball outcome value' },
+          statType: { type: Type.STRING, description: 'One of the exact Catchball Stat Types including Unknown, Timeout, and Set End' },
+          zone: { type: Type.STRING, description: 'Center, Line, Blocked, Z1-Z6, Front/Back Z# (x,y) for No Coverage, duration (~60s) or Side Switch for Timeout/Set End, or empty string' },
+          outcome: { type: Type.STRING, description: 'Exact Catchball outcome value (including Our Timeout, Opp Timeout, Timeout, Set Won, Set Lost, End of Set)' },
           frontRow: { type: Type.STRING, description: 'Active Front Row Z4, Z3, Z2 players formatted as #num Name, ...' },
           backRow: { type: Type.STRING, description: 'Active Back Row Z5, Z6, Z1 players formatted as #num Name, ...' },
           coverageRow: { type: Type.STRING, description: 'For No Coverage only: Front or Back' },
           dropX: { type: Type.INTEGER, description: 'For No Coverage only: 0 (left sideline) to 100 (right sideline) on our court' },
           dropY: { type: Type.INTEGER, description: 'For No Coverage only: 0 (net) to 100 (baseline) on our court' },
           confidence: { type: Type.STRING, description: 'high, medium, or low' },
-          note: { type: Type.STRING, description: 'Short play description for coach verification' }
+          note: { type: Type.STRING, description: 'Short play or break description for coach verification' }
         },
         required: ['timestamp', 'rallyStartSec', 'rallyEndSec', 'set', 'rotation', 'player', 'statType', 'zone', 'outcome', 'confidence']
       }
