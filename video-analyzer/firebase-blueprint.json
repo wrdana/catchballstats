@@ -34,6 +34,11 @@
           "description": "Optional Libero jersey number.",
           "maxLength": 16
         },
+        "ourJerseyColor": {
+          "type": "string",
+          "description": "Optional team jersey color.",
+          "maxLength": 60
+        },
         "visualHints": {
           "type": "string",
           "description": "Optional coaching notes to help identify players in video.",

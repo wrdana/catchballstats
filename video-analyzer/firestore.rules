@@ -8,6 +8,7 @@ rules_version = '2';
 //     rosterText: string (optional, size <= 4000)
 //     startingLineup: map (optional, size <= 6)
 //     liberoNumber: string (optional, size <= 16)
+//     ourJerseyColor: string (optional, size <= 60)
 //     visualHints: string (optional, size <= 1500)
 //     updatedAt: string (required, size <= 64)
 // - Collection videoJobs (ID: {jobId}) -> server-owned via Admin SDK; fields:
@@ -54,6 +55,7 @@ service cloud.firestore {
           'rosterText',
           'startingLineup',
           'liberoNumber',
+          'ourJerseyColor',
           'visualHints',
           'updatedAt'
         ])
@@ -64,6 +66,7 @@ service cloud.firestore {
         && (!('rosterText' in data) || (data.rosterText is string && data.rosterText.size() <= 4000))
         && (!('startingLineup' in data) || (data.startingLineup is map && data.startingLineup.keys().size() <= 6))
         && (!('liberoNumber' in data) || (data.liberoNumber is string && data.liberoNumber.size() <= 16))
+        && (!('ourJerseyColor' in data) || (data.ourJerseyColor is string && data.ourJerseyColor.size() <= 60))
         && (!('visualHints' in data) || (data.visualHints is string && data.visualHints.size() <= 1500));
     }
 

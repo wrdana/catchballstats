@@ -372,6 +372,7 @@ export default function App() {
             });
           }
           if (typeof d.liberoNumber === 'string') setLiberoNumber(d.liberoNumber);
+          if (typeof d.ourJerseyColor === 'string') setOurJerseyColor(d.ourJerseyColor);
           if (typeof d.visualHints === 'string') setVisualHints(d.visualHints);
         },
         (err) => handleFirestoreError(err, OperationType.GET, `teamConfigs/${u.uid}`)
@@ -783,11 +784,12 @@ export default function App() {
         rosterText: rosterText.slice(0, 4000),
         startingLineup: cleanLineup,
         liberoNumber: liberoNumber.trim().slice(0, 16),
+        ourJerseyColor: ourJerseyColor.trim().slice(0, 60),
         visualHints: visualHints.trim().slice(0, 1500),
         updatedAt: new Date().toISOString()
       };
       await setDoc(doc(db, 'teamConfigs', u.uid), payload);
-      notify('success', 'Saved team roster, lineup, and sheet link.');
+      notify('success', 'Saved team roster, jersey color, lineup, and sheet link.');
     } catch (err) {
       notify('error', err?.message || 'Failed to save team setup.');
     } finally {
