@@ -39,6 +39,11 @@
           "description": "Optional team jersey color.",
           "maxLength": 60
         },
+        "ruleset": {
+          "type": "string",
+          "description": "Team ruleset profile: mamanet (default) or catchball_association.",
+          "maxLength": 32
+        },
         "visualHints": {
           "type": "string",
           "description": "Optional coaching notes to help identify players in video.",

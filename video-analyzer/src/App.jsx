@@ -259,6 +259,7 @@ export default function App() {
   const [ourSide, setOurSide] = useState('near');
   const [ourJerseyColor, setOurJerseyColor] = useState('');
   const [oppJerseyColor, setOppJerseyColor] = useState('');
+  const [ruleset, setRuleset] = useState('mamanet');
   const [model, setModel] = useState('gemini-3.8-flash');
 
   // Video source state
@@ -379,6 +380,7 @@ export default function App() {
           }
           if (typeof d.liberoNumber === 'string') setLiberoNumber(d.liberoNumber);
           if (typeof d.ourJerseyColor === 'string') setOurJerseyColor(d.ourJerseyColor);
+          if (d.ruleset === 'mamanet' || d.ruleset === 'catchball_association') setRuleset(d.ruleset);
           if (typeof d.visualHints === 'string') setVisualHints(d.visualHints);
         },
         (err) => handleFirestoreError(err, OperationType.GET, `teamConfigs/${u.uid}`)
@@ -603,6 +605,7 @@ export default function App() {
           ourSide,
           ourJerseyColor,
           oppJerseyColor,
+          ruleset,
           rosterText,
           startingLineup,
           liberoNumber,
@@ -791,11 +794,12 @@ export default function App() {
         startingLineup: cleanLineup,
         liberoNumber: liberoNumber.trim().slice(0, 16),
         ourJerseyColor: ourJerseyColor.trim().slice(0, 60),
+        ruleset: ruleset === 'catchball_association' ? 'catchball_association' : 'mamanet',
         visualHints: visualHints.trim().slice(0, 1500),
         updatedAt: new Date().toISOString()
       };
       await setDoc(doc(db, 'teamConfigs', u.uid), payload);
-      notify('success', 'Saved team roster, jersey color, lineup, and sheet link.');
+      notify('success', 'Saved team preset (roster, ruleset, jersey color, lineup, and sheet link).');
     } catch (err) {
       notify('error', err?.message || 'Failed to save team setup.');
     } finally {
@@ -947,6 +951,7 @@ export default function App() {
           ourSide,
           ourJerseyColor,
           oppJerseyColor,
+          ruleset,
           rosterText,
           startingLineup,
           liberoNumber,
@@ -995,6 +1000,7 @@ export default function App() {
       form.append('ourSide', ourSide);
       form.append('ourJerseyColor', ourJerseyColor);
       form.append('oppJerseyColor', oppJerseyColor);
+      form.append('ruleset', ruleset);
       form.append('rosterText', rosterText);
       form.append('startingLineup', JSON.stringify(startingLineup));
       form.append('liberoNumber', liberoNumber);
@@ -1058,6 +1064,7 @@ export default function App() {
           ourSide,
           ourJerseyColor,
           oppJerseyColor,
+          ruleset,
           rosterText: rosterText || undefined,
           startingLineup,
           liberoNumber,
@@ -1864,8 +1871,20 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Court Orientation & Jersey Colors (major accuracy boost) */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              {/* Court Orientation, Ruleset & Jersey Colors (major accuracy boost) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Team Ruleset</label>
+                  <select
+                    value={ruleset}
+                    onChange={(e) => setRuleset(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold"
+                    title="Saved with your Team Preset"
+                  >
+                    <option value="mamanet">Mamanet (21 pts · Default)</option>
+                    <option value="catchball_association">Catchball Assoc (25 pts)</option>
+                  </select>
+                </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Our Side of Net</label>
                   <select
@@ -2560,6 +2579,7 @@ export default function App() {
                     matchDate={activeJob.matchDate || matchDate}
                     tier={activeJob.tier || tier}
                     startingServeSide={activeJob.analysisConfig?.startingServeSide || startingServeSide}
+                    ruleset={activeJob.analysisConfig?.ruleset || ruleset}
                     mediaAvailable={mediaInfo.available}
                     onPlayPlaylist={startPlaylist}
                   />

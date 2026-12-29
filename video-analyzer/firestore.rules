@@ -9,6 +9,7 @@ rules_version = '2';
 //     startingLineup: map (optional, size <= 6)
 //     liberoNumber: string (optional, size <= 16)
 //     ourJerseyColor: string (optional, size <= 60)
+//     ruleset: string (optional, 'mamanet' or 'catchball_association')
 //     visualHints: string (optional, size <= 1500)
 //     updatedAt: string (required, size <= 64)
 // - Collection videoJobs (ID: {jobId}) -> server-owned via Admin SDK; fields:
@@ -56,6 +57,7 @@ service cloud.firestore {
           'startingLineup',
           'liberoNumber',
           'ourJerseyColor',
+          'ruleset',
           'visualHints',
           'updatedAt'
         ])
@@ -67,6 +69,7 @@ service cloud.firestore {
         && (!('startingLineup' in data) || (data.startingLineup is map && data.startingLineup.keys().size() <= 6))
         && (!('liberoNumber' in data) || (data.liberoNumber is string && data.liberoNumber.size() <= 16))
         && (!('ourJerseyColor' in data) || (data.ourJerseyColor is string && data.ourJerseyColor.size() <= 60))
+        && (!('ruleset' in data) || (data.ruleset in ['mamanet', 'catchball_association']))
         && (!('visualHints' in data) || (data.visualHints is string && data.visualHints.size() <= 1500));
     }
 

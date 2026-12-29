@@ -1,4 +1,22 @@
 import React, { useMemo, useState } from 'react';
+import { computeUnifiedStats, sortRows, getRuleset } from '../shared/stats-engine.js';
+
+function SortTh({ label, field, sort, onSort, align = 'center' }) {
+  const active = sort.by === field;
+  const arrow = active ? (sort.dir === 'desc' ? ' ↓' : ' ↑') : ' ↕';
+  return (
+    <th
+      onClick={() => onSort(field)}
+      title={`Sort by ${label}`}
+      className={`py-2 px-2 cursor-pointer select-none whitespace-nowrap hover:bg-slate-800 transition ${
+        align === 'left' ? 'text-left px-3' : 'text-center'
+      } ${active ? 'text-lime-300' : 'text-white'}`}
+    >
+      {label}
+      <span className={`text-[10px] ${active ? 'opacity-100' : 'opacity-45'}`}>{arrow}</span>
+    </th>
+  );
+}
 
 function isOurPt(ev) {
   if (!ev) return false;
@@ -105,12 +123,33 @@ export default function VideoRoomStats({
   matchDate = '',
   tier = '',
   startingServeSide = 'us',
+  ruleset = 'mamanet',
   mediaAvailable = false,
   onPlayPlaylist
 }) {
   const [subTab, setSubTab] = useState('points');
   const [setFilter, setSetFilter] = useState('all');
   const [playerFilter, setPlayerFilter] = useState('all');
+  const [chemMode, setChemMode] = useState('full');
+  const [serveSort, setServeSort] = useState({ by: 'ptsWon', dir: 'desc' });
+  const [playerSort, setPlayerSort] = useState({ by: 'netImpact', dir: 'desc' });
+  const [rotSort, setRotSort] = useState({ by: 'netDiff', dir: 'desc' });
+  const [frontChemSort, setFrontChemSort] = useState({ by: 'netDiff', dir: 'desc' });
+  const [backChemSort, setBackChemSort] = useState({ by: 'netDiff', dir: 'desc' });
+
+  const makeToggleSort = (setter) => (field) => {
+    setter((prev) =>
+      prev.by === field
+        ? { by: field, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+        : { by: field, dir: 'desc' }
+    );
+  };
+
+  const activeRuleset = useMemo(() => getRuleset(ruleset), [ruleset]);
+  const unified = useMemo(
+    () => computeUnifiedStats(events, { setFilter, startingServeSide, ruleset }),
+    [events, setFilter, startingServeSide, ruleset]
+  );
 
   const indexedEvents = useMemo(
     () => events.map((ev, idx) => ({ ev, idx })),
@@ -635,7 +674,7 @@ export default function VideoRoomStats({
             ['serve', 'Serve'],
             ['positions', 'Positions'],
             ['players', 'Players'],
-            ['lineups', 'Lineups']
+            ['lineups', 'Lineups & Rotations']
           ].map(([key, label]) => (
             <button
               key={key}
@@ -653,6 +692,12 @@ export default function VideoRoomStats({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-900 text-[11px] font-extrabold"
+            title={activeRuleset.description}
+          >
+            {activeRuleset.shortLabel}
+          </span>
           <select
             value={setFilter}
             onChange={(e) => setSetFilter(e.target.value)}
@@ -890,27 +935,25 @@ export default function VideoRoomStats({
             <table className="w-full text-xs sm:text-sm border-collapse">
               <thead className="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
                 <tr>
-                  <th className="py-2 px-3 text-left">Server</th>
-                  <th className="py-2 px-2 text-center">Aces</th>
-                  <th className="py-2 px-2 text-center">Bad Srv</th>
-                  <th className="py-2 px-2 text-center">Srv Rallies</th>
-                  <th className="py-2 px-2 text-center">Pts Won</th>
-                  <th className="py-2 px-2 text-center">Win %</th>
-                  <th className="py-2 px-2 text-center">Best Run</th>
+                  <SortTh label="Server" field="label" sort={serveSort} onSort={makeToggleSort(setServeSort)} align="left" />
+                  <SortTh label="Aces" field="aces" sort={serveSort} onSort={makeToggleSort(setServeSort)} />
+                  <SortTh label="Bad Srv" field="fails" sort={serveSort} onSort={makeToggleSort(setServeSort)} />
+                  <SortTh label="Srv Rallies" field="serves" sort={serveSort} onSort={makeToggleSort(setServeSort)} />
+                  <SortTh label="Pts Won" field="ptsWon" sort={serveSort} onSort={makeToggleSort(setServeSort)} />
+                  <SortTh label="Win %" field="winPct" sort={serveSort} onSort={makeToggleSort(setServeSort)} />
+                  <SortTh label="Best Run" field="bestRun" sort={serveSort} onSort={makeToggleSort(setServeSort)} />
                   {mediaAvailable && <th className="py-2 px-2 text-center">Clips</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 tabular-nums">
-                {stats.servers.length ? stats.servers.map((s) => (
-                  <tr key={s.number} className="hover:bg-slate-50">
-                    <td className="py-2 px-3 font-extrabold text-navy-900">
-                      {s.number === 'Team' ? 'Unassigned' : `#${s.number}${s.name ? ` ${s.name}` : ''}`}
-                    </td>
+                {unified.serveStats.byServer.length ? sortRows(unified.serveStats.byServer, serveSort.by, serveSort.dir).map((s) => (
+                  <tr key={s.key} className="hover:bg-slate-50">
+                    <td className="py-2 px-3 font-extrabold text-navy-900">{s.label}</td>
                     <td className="py-2 px-2 text-center font-bold text-sky-700">{s.aces}</td>
-                    <td className="py-2 px-2 text-center font-bold text-rose-700">{s.badServes}</td>
-                    <td className="py-2 px-2 text-center text-slate-700">{s.rallies}</td>
+                    <td className="py-2 px-2 text-center font-bold text-rose-700">{s.fails}</td>
+                    <td className="py-2 px-2 text-center text-slate-700">{s.serves}</td>
                     <td className="py-2 px-2 text-center font-bold text-emerald-700">{s.ptsWon}</td>
-                    <td className="py-2 px-2 text-center font-extrabold">{pctNum(s.ptsWon, s.rallies)}%</td>
+                    <td className="py-2 px-2 text-center font-extrabold">{s.winPct}%</td>
                     <td className="py-2 px-2 text-center">
                       <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 font-extrabold">{s.bestRun}</span>
                     </td>
@@ -918,7 +961,7 @@ export default function VideoRoomStats({
                       <td className="py-2 px-2 text-center">
                         <button
                           type="button"
-                          onClick={() => triggerPlaylist(`Server ${s.number === 'Team' ? 'Unassigned' : '#' + s.number} (${s.indices.length} clips)`, s.indices)}
+                          onClick={() => triggerPlaylist(`Server ${s.label} (${s.indices.length} clips)`, s.indices)}
                           className="px-2 py-0.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-[11px] font-bold"
                         >
                           ▶ {s.indices.length}
@@ -1004,81 +1047,317 @@ export default function VideoRoomStats({
           </div>
         </div>
       ) : subTab === 'players' ? (
-        stats.players.length ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {stats.players.map((p) => (
-              <div key={p.number} className="rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 flex items-center justify-between gap-3">
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-lg bg-navy-900 text-white text-xs font-black">#{p.number}</span>
-                    <span className="font-extrabold text-sm text-navy-900 truncate">{p.name || 'Player'}</span>
-                  </div>
-                  <div className="text-[11px] font-bold text-slate-600">
-                    Atk {p.attackPts}/{p.attacks} · Blk {p.blockKill} · Ace {p.aces} · Err {p.errors}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
-                    <span className={`px-2 py-0.5 rounded-full ${p.netImpact > 0 ? 'bg-emerald-100 text-emerald-800' : p.netImpact < 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700'}`}>
-                      Net {p.netImpact > 0 ? `+${p.netImpact}` : p.netImpact}
-                    </span>
-                    {mediaAvailable && p.indices.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => triggerPlaylist(`#${p.number} ${p.name || ''} (${p.indices.length} clips)`.trim(), p.indices)}
-                        className="px-2 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-900"
-                      >
-                        ▶ Watch {p.indices.length}
-                      </button>
+        unified.players.length ? (
+          <div className="overflow-x-auto rounded-2xl border border-slate-200">
+            <table className="w-full text-xs sm:text-sm border-collapse">
+              <thead className="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                <tr>
+                  <SortTh label="Player" field="label" sort={playerSort} onSort={makeToggleSort(setPlayerSort)} align="left" />
+                  <SortTh label="Net" field="netImpact" sort={playerSort} onSort={makeToggleSort(setPlayerSort)} />
+                  <SortTh label="Pts Won" field="ptsWon" sort={playerSort} onSort={makeToggleSort(setPlayerSort)} />
+                  <SortTh label="Kills" field="attackPts" sort={playerSort} onSort={makeToggleSort(setPlayerSort)} />
+                  <SortTh label="Attacks" field="attacks" sort={playerSort} onSort={makeToggleSort(setPlayerSort)} />
+                  <SortTh label="Conv %" field="attackConvPct" sort={playerSort} onSort={makeToggleSort(setPlayerSort)} />
+                  <SortTh label="Blocks" field="blockKill" sort={playerSort} onSort={makeToggleSort(setPlayerSort)} />
+                  <SortTh label="Aces" field="aces" sort={playerSort} onSort={makeToggleSort(setPlayerSort)} />
+                  <SortTh label="Errors" field="errors" sort={playerSort} onSort={makeToggleSort(setPlayerSort)} />
+                  <SortTh label="No Cov" field="noCov" sort={playerSort} onSort={makeToggleSort(setPlayerSort)} />
+                  {mediaAvailable && <th className="py-2 px-2 text-center">Clips</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 tabular-nums">
+                {sortRows(unified.players, playerSort.by, playerSort.dir).map((p) => (
+                  <tr key={p.number} className="hover:bg-slate-50">
+                    <td className="py-2 px-3 font-extrabold text-navy-900 whitespace-nowrap">
+                      <span className="inline-block px-1.5 py-0.5 rounded bg-navy-900 text-white text-[10px] font-black mr-1.5">#{p.number}</span>
+                      {p.name || 'Player'}
+                    </td>
+                    <td className="py-2 px-2 text-center">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-black ${p.netImpact > 0 ? 'bg-emerald-100 text-emerald-800' : p.netImpact < 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}`}>
+                        {p.netImpact > 0 ? `+${p.netImpact}` : p.netImpact}
+                      </span>
+                    </td>
+                    <td className="py-2 px-2 text-center font-bold text-emerald-700">{p.ptsWon}</td>
+                    <td className="py-2 px-2 text-center font-bold text-orange-700">{p.attackPts}</td>
+                    <td className="py-2 px-2 text-center text-slate-700">{p.attacks}</td>
+                    <td className="py-2 px-2 text-center font-extrabold text-navy-900">{p.attackConvPct}%</td>
+                    <td className="py-2 px-2 text-center font-bold text-lime-700">{p.blockKill}</td>
+                    <td className="py-2 px-2 text-center font-bold text-sky-700">{p.aces}</td>
+                    <td className="py-2 px-2 text-center font-bold text-rose-700">{p.errors}</td>
+                    <td className="py-2 px-2 text-center font-bold text-fuchsia-700">{p.noCov}</td>
+                    {mediaAvailable && (
+                      <td className="py-2 px-2 text-center">
+                        {p.indices.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => triggerPlaylist(`${p.label} (${p.indices.length} clips)`, p.indices)}
+                            className="px-2 py-0.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-[11px] font-bold"
+                          >
+                            ▶ {p.indices.length}
+                          </button>
+                        )}
+                      </td>
                     )}
-                  </div>
-                </div>
-                <Donut pct={p.convPct} size={66} stroke="#f97316" track="#e2e8f0" />
-              </div>
-            ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : (
           <div className="rounded-xl bg-slate-50 p-5 text-center text-xs text-slate-400">No individual player actions in this filter yet.</div>
         )
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {[1, 2, 3, 4, 5, 6].map((r) => {
-            const row = stats.rots[r];
-            const diff = row.ourPts - row.oppPts;
-            return (
-              <div
-                key={r}
-                className={`rounded-2xl border p-3.5 space-y-2 ${
-                  diff > 0 ? 'bg-emerald-50/40 border-emerald-200' : diff < 0 ? 'bg-rose-50/40 border-rose-200' : 'bg-slate-50/60 border-slate-200'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-black text-navy-900">Rotation R{r}</span>
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-black ${diff > 0 ? 'bg-emerald-600 text-white' : diff < 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
-                    {row.ourPts} - {row.oppPts} ({diff > 0 ? `+${diff}` : diff})
-                  </span>
-                </div>
-                <div className="text-[11px] font-bold text-slate-700 space-y-0.5">
-                  <div className="truncate"><span className="text-sky-700">Front:</span> {row.frontRow || '—'}</div>
-                  <div className="truncate"><span className="text-indigo-700">Back:</span> {row.backRow || '—'}</div>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-extrabold pt-1 border-t border-slate-200/70">
-                  <div className="flex flex-wrap gap-1">
-                    <span className="px-2 py-0.5 rounded bg-white border border-slate-200">Atk {row.kills}/{row.attacks}</span>
-                    <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">Srv Run {row.srvRun}</span>
-                    <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">Rec Stuck {row.recStuck}</span>
-                  </div>
-                  {mediaAvailable && row.indices.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => triggerPlaylist(`Rotation R${r} (${row.indices.length} clips)`, row.indices)}
-                      className="px-2 py-0.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900"
-                    >
-                      ▶ {row.indices.length}
-                    </button>
-                  )}
-                </div>
+        <div className="space-y-4">
+          {/* Unified Rotation & Sub-Aware Front/Back Lineups Table (All Columns Sortable, High -> Low default) */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs sm:text-sm font-black text-navy-900">
+                  Rotations &amp; Active Front/Back Lineups (Click any header to sort)
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Rotation # stays intact across substitutions — subbed Front/Back lineups appear directly under each rotation.
+                </p>
               </div>
-            );
-          })}
+              <span className="text-[11px] font-bold text-slate-500">
+                Sorted by <strong className="text-navy-900">{rotSort.by}</strong> ({rotSort.dir === 'desc' ? 'High → Low' : 'Low → High'})
+              </span>
+            </div>
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <table className="w-full text-xs border-collapse">
+                <thead className="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                  <tr>
+                    <SortTh label="Rot #" field="rotation" sort={rotSort} onSort={makeToggleSort(setRotSort)} align="left" />
+                    <SortTh label="Our" field="ourPts" sort={rotSort} onSort={makeToggleSort(setRotSort)} />
+                    <SortTh label="Opp" field="oppPts" sort={rotSort} onSort={makeToggleSort(setRotSort)} />
+                    <SortTh label="Diff" field="netDiff" sort={rotSort} onSort={makeToggleSort(setRotSort)} />
+                    <SortTh label="Win %" field="winPct" sort={rotSort} onSort={makeToggleSort(setRotSort)} />
+                    <SortTh label="Atk Conv" field="attackConvPct" sort={rotSort} onSort={makeToggleSort(setRotSort)} />
+                    <SortTh label="Srv Run" field="srvRun" sort={rotSort} onSort={makeToggleSort(setRotSort)} />
+                    <SortTh label="Rec Stuck" field="recStuck" sort={rotSort} onSort={makeToggleSort(setRotSort)} />
+                    <SortTh label="Front Row (Z4·Z3·Z2)" field="frontRow" sort={rotSort} onSort={makeToggleSort(setRotSort)} align="left" />
+                    <SortTh label="Back Row (Z5·Z6·Z1)" field="backRow" sort={rotSort} onSort={makeToggleSort(setRotSort)} align="left" />
+                    {mediaAvailable && <th className="py-2 px-2 text-center">Clips</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 tabular-nums">
+                  {sortRows(unified.rotations, rotSort.by, rotSort.dir).map((row) => (
+                    <React.Fragment key={row.rotation}>
+                      <tr className={row.netDiff > 0 ? 'bg-emerald-50/35 hover:bg-emerald-50/60' : row.netDiff < 0 ? 'bg-rose-50/35 hover:bg-rose-50/60' : 'hover:bg-slate-50'}>
+                        <td className="py-2 px-3 font-black text-navy-900 whitespace-nowrap">
+                          R{row.rotation}
+                          {row.variants.length > 1 && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-extrabold">
+                              {row.variants.length} lineups
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 px-2 text-center font-bold text-emerald-700">{row.ourPts}</td>
+                        <td className="py-2 px-2 text-center font-bold text-rose-700">{row.oppPts}</td>
+                        <td className="py-2 px-2 text-center">
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${row.netDiff > 0 ? 'bg-emerald-600 text-white' : row.netDiff < 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
+                            {row.netDiff > 0 ? `+${row.netDiff}` : row.netDiff}
+                          </span>
+                        </td>
+                        <td className="py-2 px-2 text-center font-extrabold text-navy-900">{row.winPct}%</td>
+                        <td className="py-2 px-2 text-center font-bold text-orange-800">
+                          {row.attacks ? `${row.attackConvPct}%` : '—'}
+                          {row.attacks > 0 && <span className="text-[10px] text-slate-500 ml-1">({row.kills}/{row.attacks})</span>}
+                        </td>
+                        <td className="py-2 px-2 text-center font-bold text-teal-800">{row.srvRun}</td>
+                        <td className="py-2 px-2 text-center font-bold text-rose-700">{row.recStuck}</td>
+                        <td className="py-2 px-3 text-[11px] font-semibold text-sky-900 max-w-[210px] truncate" title={row.frontRow || ''}>
+                          {row.frontRow || '—'}
+                        </td>
+                        <td className="py-2 px-3 text-[11px] font-semibold text-indigo-900 max-w-[210px] truncate" title={row.backRow || ''}>
+                          {row.backRow || '—'}
+                        </td>
+                        {mediaAvailable && (
+                          <td className="py-2 px-2 text-center">
+                            {row.indices.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => triggerPlaylist(`Rotation R${row.rotation} (${row.indices.length} clips)`, row.indices)}
+                                className="px-2 py-0.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 text-[11px] font-bold"
+                              >
+                                ▶ {row.indices.length}
+                              </button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                      {row.variants.length > 1 && row.variants.map((v, vi) => (
+                        <tr key={`${row.rotation}_v_${vi}`} className="bg-indigo-50/35 text-[11px]">
+                          <td className="py-1.5 pl-6 pr-2 font-bold text-indigo-800 whitespace-nowrap">↳ R{row.rotation} Lineup #{vi + 1}</td>
+                          <td className="py-1.5 px-2 text-center font-bold text-emerald-700">{v.ourPts}</td>
+                          <td className="py-1.5 px-2 text-center font-bold text-rose-700">{v.oppPts}</td>
+                          <td className="py-1.5 px-2 text-center font-black">
+                            <span className={v.netDiff > 0 ? 'text-emerald-700' : v.netDiff < 0 ? 'text-rose-700' : 'text-slate-600'}>
+                              {v.netDiff > 0 ? `+${v.netDiff}` : v.netDiff}
+                            </span>
+                          </td>
+                          <td className="py-1.5 px-2 text-center font-bold">{v.winPct}%</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600">{v.attacks ? `${v.attackConvPct}%` : '—'}</td>
+                          <td className="py-1.5 px-2 text-center text-slate-400">—</td>
+                          <td className="py-1.5 px-2 text-center text-slate-400">—</td>
+                          <td className="py-1.5 px-3 text-sky-900 font-medium">{v.frontRow || '—'}</td>
+                          <td className="py-1.5 px-3 text-indigo-900 font-medium">{v.backRow || '—'}</td>
+                          {mediaAvailable && (
+                            <td className="py-1.5 px-2 text-center">
+                              {v.indices.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => triggerPlaylist(`R${row.rotation} Lineup #${vi + 1} (${v.indices.length} clips)`, v.indices)}
+                                  className="px-2 py-0.5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-[10px] font-bold"
+                                >
+                                  ▶ {v.indices.length}
+                                </button>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Unified Front & Back Line Chemistry (Full Line / Pairs, All Columns Sortable) */}
+          <div className="space-y-2.5 pt-2 border-t border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs sm:text-sm font-black text-navy-900">
+                Front &amp; Back Line Chemistry (High → Low)
+              </h4>
+              <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-extrabold">
+                <button
+                  type="button"
+                  onClick={() => setChemMode('full')}
+                  className={`px-2.5 py-1 rounded-lg transition ${chemMode === 'full' ? 'bg-navy-900 text-white' : 'text-slate-600 hover:text-navy-900'}`}
+                >
+                  Full Line (3)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChemMode('pairs')}
+                  className={`px-2.5 py-1 rounded-lg transition ${chemMode === 'pairs' ? 'bg-navy-900 text-white' : 'text-slate-600 hover:text-navy-900'}`}
+                >
+                  Pairs (2)
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+              {/* Front Row Chemistry */}
+              <div className="overflow-x-auto rounded-2xl border border-sky-200">
+                <div className="bg-sky-50 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-sky-900 border-b border-sky-200">
+                  Front Line Offense ({chemMode === 'full' ? 'Z4·Z3·Z2 Trios' : 'Front Pairs'})
+                </div>
+                <table className="w-full text-xs border-collapse">
+                  <thead className="bg-slate-900 text-white text-[10px] uppercase tracking-wider">
+                    <tr>
+                      <SortTh label="Front Lineup" field="label" sort={frontChemSort} onSort={makeToggleSort(setFrontChemSort)} align="left" />
+                      <SortTh label="Pts" field="rallies" sort={frontChemSort} onSort={makeToggleSort(setFrontChemSort)} />
+                      <SortTh label="Our" field="ourPts" sort={frontChemSort} onSort={makeToggleSort(setFrontChemSort)} />
+                      <SortTh label="Opp" field="oppPts" sort={frontChemSort} onSort={makeToggleSort(setFrontChemSort)} />
+                      <SortTh label="Diff" field="netDiff" sort={frontChemSort} onSort={makeToggleSort(setFrontChemSort)} />
+                      <SortTh label="Win %" field="winPct" sort={frontChemSort} onSort={makeToggleSort(setFrontChemSort)} />
+                      <SortTh label="Atk+Blk" field="atkBlk" sort={frontChemSort} onSort={makeToggleSort(setFrontChemSort)} />
+                      {mediaAvailable && <th className="py-2 px-2 text-center">Clips</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 tabular-nums">
+                    {(() => {
+                      const rows = sortRows(chemMode === 'full' ? unified.chemistry.frontFull : unified.chemistry.frontPairs, frontChemSort.by, frontChemSort.dir);
+                      return rows.length ? rows.map((c) => (
+                        <tr key={c.key} className="hover:bg-sky-50/40">
+                          <td className="py-1.5 px-3 font-bold text-navy-900">{c.label}</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600">{c.rallies}</td>
+                          <td className="py-1.5 px-2 text-center font-bold text-emerald-700">{c.ourPts}</td>
+                          <td className="py-1.5 px-2 text-center font-bold text-rose-700">{c.oppPts}</td>
+                          <td className="py-1.5 px-2 text-center font-black">
+                            <span className={c.netDiff > 0 ? 'text-emerald-700' : c.netDiff < 0 ? 'text-rose-700' : 'text-slate-600'}>
+                              {c.netDiff > 0 ? `+${c.netDiff}` : c.netDiff}
+                            </span>
+                          </td>
+                          <td className="py-1.5 px-2 text-center font-extrabold">{c.winPct}%</td>
+                          <td className="py-1.5 px-2 text-center font-bold text-orange-700">{c.atkBlk}</td>
+                          {mediaAvailable && (
+                            <td className="py-1.5 px-2 text-center">
+                              <button
+                                type="button"
+                                onClick={() => triggerPlaylist(`Front: ${c.label} (${c.indices.length})`, c.indices)}
+                                className="px-1.5 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 text-[10px] font-bold"
+                              >
+                                ▶ {c.indices.length}
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      )) : (
+                        <tr><td colSpan={mediaAvailable ? 8 : 7} className="py-4 text-center text-slate-400">No front-row lineup data yet.</td></tr>
+                      );
+                    })()}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Back Row Chemistry */}
+              <div className="overflow-x-auto rounded-2xl border border-indigo-200">
+                <div className="bg-indigo-50 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-indigo-900 border-b border-indigo-200">
+                  Back Line Defense ({chemMode === 'full' ? 'Z5·Z6·Z1 Trios' : 'Back Pairs'})
+                </div>
+                <table className="w-full text-xs border-collapse">
+                  <thead className="bg-slate-900 text-white text-[10px] uppercase tracking-wider">
+                    <tr>
+                      <SortTh label="Back Lineup" field="label" sort={backChemSort} onSort={makeToggleSort(setBackChemSort)} align="left" />
+                      <SortTh label="Pts" field="rallies" sort={backChemSort} onSort={makeToggleSort(setBackChemSort)} />
+                      <SortTh label="Our" field="ourPts" sort={backChemSort} onSort={makeToggleSort(setBackChemSort)} />
+                      <SortTh label="Opp" field="oppPts" sort={backChemSort} onSort={makeToggleSort(setBackChemSort)} />
+                      <SortTh label="Diff" field="netDiff" sort={backChemSort} onSort={makeToggleSort(setBackChemSort)} />
+                      <SortTh label="Save %" field="savePct" sort={backChemSort} onSort={makeToggleSort(setBackChemSort)} />
+                      <SortTh label="BP+NC" field="badPassNoCov" sort={backChemSort} onSort={makeToggleSort(setBackChemSort)} />
+                      {mediaAvailable && <th className="py-2 px-2 text-center">Clips</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 tabular-nums">
+                    {(() => {
+                      const rows = sortRows(chemMode === 'full' ? unified.chemistry.backFull : unified.chemistry.backPairs, backChemSort.by, backChemSort.dir);
+                      return rows.length ? rows.map((c) => (
+                        <tr key={c.key} className="hover:bg-indigo-50/40">
+                          <td className="py-1.5 px-3 font-bold text-navy-900">{c.label}</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600">{c.rallies}</td>
+                          <td className="py-1.5 px-2 text-center font-bold text-emerald-700">{c.ourPts}</td>
+                          <td className="py-1.5 px-2 text-center font-bold text-rose-700">{c.oppPts}</td>
+                          <td className="py-1.5 px-2 text-center font-black">
+                            <span className={c.netDiff > 0 ? 'text-emerald-700' : c.netDiff < 0 ? 'text-rose-700' : 'text-slate-600'}>
+                              {c.netDiff > 0 ? `+${c.netDiff}` : c.netDiff}
+                            </span>
+                          </td>
+                          <td className="py-1.5 px-2 text-center font-extrabold text-indigo-900">{c.savePct}%</td>
+                          <td className="py-1.5 px-2 text-center font-bold text-fuchsia-700">{c.badPassNoCov}</td>
+                          {mediaAvailable && (
+                            <td className="py-1.5 px-2 text-center">
+                              <button
+                                type="button"
+                                onClick={() => triggerPlaylist(`Back: ${c.label} (${c.indices.length})`, c.indices)}
+                                className="px-1.5 py-0.5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-900 text-[10px] font-bold"
+                              >
+                                ▶ {c.indices.length}
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      )) : (
+                        <tr><td colSpan={mediaAvailable ? 8 : 7} className="py-4 text-center text-slate-400">No back-row lineup data yet.</td></tr>
+                      );
+                    })()}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -483,9 +483,10 @@
             <button type="button" data-vtab="serve" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Serve</button>
             <button type="button" data-vtab="positions" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Positions</button>
             <button type="button" data-vtab="players" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Players</button>
-            <button type="button" data-vtab="lineups" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Lineups</button>
+            <button type="button" data-vtab="lineups" class="vtab-btn tap-btn px-3 py-1.5 rounded-full text-xs font-extrabold transition">Lineups &amp; Rotations</button>
           </div>
           <div class="flex flex-wrap items-center gap-2 no-print">
+            <span id="visualStatsRulesetBadge" class="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-900 text-[11px] font-extrabold">Mamanet · 21pt</span>
             <select id="visualStatsSetFilter" class="text-xs font-bold bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-1.5 text-navy-900">
               <option value="all">All Sets</option>
               <option value="1">Set 1</option>
@@ -766,6 +767,13 @@
               </select>
             </div>
             <div>
+              <label for="inputTeamRuleset" class="block text-xs font-bold text-slate-600 mb-1">Team Ruleset (Default: Mamanet)</label>
+              <select id="inputTeamRuleset" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-aqua-500 font-semibold">
+                <option value="mamanet">Mamanet (21 pts · BostoNet Default)</option>
+                <option value="catchball_association">Catchball Association (25 pts)</option>
+              </select>
+            </div>
+            <div>
               <label for="inputActiveSet" class="block text-xs font-bold text-slate-600 mb-1">Active Set (max 3)</label>
               <select id="inputActiveSet" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-aqua-500">
                 <option value="1">Set 1</option>
@@ -773,7 +781,7 @@
                 <option value="3">Set 3</option>
               </select>
             </div>
-            <div class="flex items-end gap-2">
+            <div class="sm:col-span-2 flex items-end gap-2">
               <button type="button" id="saveMatchArchiveBtn" class="tap-btn flex-1 px-3 py-2 rounded-xl bg-aqua-500 hover:bg-aqua-600 text-white text-xs font-bold">
                 Save Match to Season
               </button>
@@ -784,8 +792,8 @@
           </div>
 
           <div class="pt-2 border-t border-slate-100">
-            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600 leading-relaxed">
-              <strong class="text-navy-900">Scoring Rules:</strong> Every <strong>Bad Srv -1</strong> unconditionally adds <strong>+1 Opponent Point</strong> (tracked in its own <strong>Bad Serve</strong> column; never double-counted). Both per-player and team <strong>No Cov -1</strong> add <strong>+1 Opponent Point</strong>, and <strong>Into Blk</strong> stays excluded from Kill %.
+            <div id="setupRulesetNote" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600 leading-relaxed">
+              <strong class="text-navy-900">Mamanet Rules (Default):</strong> Sets 1–2 to 21, Set 3 to 15 (win by 2), 8s serve clock, Libero may serve, 6 subs &amp; 2 timeouts/set. Every <strong>Bad Srv -1</strong> &amp; <strong>No Cov -1</strong> adds <strong>+1 Opponent Point</strong>.
             </div>
           </div>
         </div>
@@ -1013,7 +1021,9 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import * as CatchballStats from './shared/stats-engine.js';
+
     (function () {
       'use strict';
 
@@ -1086,6 +1096,7 @@
       function defaultState() {
         return {
           teamName: '',
+          ruleset: 'mamanet',
           offlineMode: false,
           matchId: 'match_default',
           matchName: 'vs. Opponent',
@@ -1101,10 +1112,17 @@
           showAttendanceDrawer: false,
           huddleMode: false,
           reviewScope: 'current',
-          chemistryMode: 'pairs',
+          chemistryMode: 'full',
           visualStatsTab: 'points',
           visualStatsSet: 'all',
           visualStatsPlayer: 'all',
+          vsSort: {
+            serve: { by: 'ptsWon', dir: 'desc' },
+            players: { by: 'netImpact', dir: 'desc' },
+            rotations: { by: 'netDiff', dir: 'desc' },
+            frontChem: { by: 'netDiff', dir: 'desc' },
+            backChem: { by: 'netDiff', dir: 'desc' }
+          },
           deepDivePlayer: '',
           settings: {
             countFailedServeAsUnfErr: false
@@ -1284,10 +1302,12 @@
           roster: cleanRoster,
           seasonArchive: normalizeArchive(raw.seasonArchive, base.seasonArchive)
         });
+        merged.ruleset = CatchballStats.normalizeRulesetId(raw.ruleset);
+        merged.vsSort = Object.assign(defaultState().vsSort, raw.vsSort && typeof raw.vsSort === 'object' ? raw.vsSort : {});
         merged.activeSet = Math.min(MAX_SETS, Math.max(1, Number(merged.activeSet) || 1));
         merged.activeRotation = Math.min(6, Math.max(1, Number(merged.activeRotation) || 1));
         merged.activeTab = VALID_TABS.has(merged.activeTab) ? merged.activeTab : 'log';
-        merged.chemistryMode = merged.chemistryMode === 'lines' ? 'lines' : 'pairs';
+        merged.chemistryMode = merged.chemistryMode === 'pairs' ? 'pairs' : 'full';
         return merged;
       }
 
@@ -2192,6 +2212,8 @@
       function enforceLiberoBackRow(setNum, newRotation) {
         const s = Number(setNum);
         const rot = Number(newRotation) || 1;
+        const rs = CatchballStats.getRuleset(state.ruleset);
+        const disallowed = (lz) => FRONT_ROW_ZONES.has(lz) || (!rs.liberoCanServe && lz === 1);
         const swaps = (state.liberoSwaps && state.liberoSwaps[s]) || {};
         const autoOuts = [];
         Object.keys(swaps).forEach(szKey => {
@@ -2199,7 +2221,7 @@
           const swap = swaps[sz];
           if (!swap || !swap.libero || !swap.replaced) return;
           const lz = getLiveZoneForStartZone(sz, rot);
-          if (FRONT_ROW_ZONES.has(lz)) {
+          if (disallowed(lz)) {
             state.lineups[s][sz] = swap.replaced;
             delete swaps[sz];
             autoOuts.push({ set: s, startZone: sz, liveZone: lz, libero: swap.libero, replaced: swap.replaced });
@@ -2207,7 +2229,8 @@
         });
         const unpairedWarnings = [];
         const cm = getActiveCourtMap(s, rot);
-        [4, 3, 2].forEach(z => {
+        const checkZones = rs.liberoCanServe ? [4, 3, 2] : [4, 3, 2, 1];
+        checkZones.forEach(z => {
           if (cm[z] && isPlayerLibero(cm[z])) {
             unpairedWarnings.push({ liveZone: z, libero: cm[z] });
           }
@@ -5388,7 +5411,29 @@
         const body = document.getElementById('visualStatsBody');
         const setSel = document.getElementById('visualStatsSetFilter');
         const playerSel = document.getElementById('visualStatsPlayerFilter');
+        const rulesetBadge = document.getElementById('visualStatsRulesetBadge');
         if (!body || !setSel || !playerSel) return;
+
+        const activeRuleset = CatchballStats.getRuleset(state.ruleset);
+        if (rulesetBadge) {
+          rulesetBadge.textContent = activeRuleset.shortLabel;
+          rulesetBadge.title = activeRuleset.description;
+        }
+        const rosterMap = new Map((state.roster || []).map(p => [String(p.number), p.name || '']));
+        const startSide = (state.setServeStart && state.setServeStart[state.activeSet]) || 'us';
+        const unified = CatchballStats.computeUnifiedStats(scopeEvents, {
+          setFilter: state.visualStatsSet || 'all',
+          startingServeSide: startSide,
+          ruleset: state.ruleset,
+          rosterMap
+        });
+        if (!state.vsSort) state.vsSort = defaultState().vsSort;
+        const sortThHtml = (tableKey, label, field, align = 'center') => {
+          const cur = (state.vsSort && state.vsSort[tableKey]) || { by: field, dir: 'desc' };
+          const active = cur.by === field;
+          const arrow = active ? (cur.dir === 'desc' ? ' ↓' : ' ↑') : ' ↕';
+          return `<th data-sort-table="${tableKey}" data-sort-field="${field}" title="Sort by ${escapeHtml(label)}" class="py-2 ${align === 'left' ? 'px-3 text-left' : 'px-2 text-center'} cursor-pointer select-none whitespace-nowrap hover:bg-slate-800 transition ${active ? 'text-lime-300' : 'text-white'}">${escapeHtml(label)}<span class="text-[10px] ${active ? 'opacity-100' : 'opacity-45'}">${arrow}</span></th>`;
+        };
 
         const activeVTab = state.visualStatsTab || 'points';
         document.querySelectorAll('#visualStatsNav .vtab-btn').forEach(btn => {
@@ -5605,30 +5650,31 @@
               <table class="w-full text-xs sm:text-sm border-collapse">
                 <thead class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
                   <tr>
-                    <th class="py-2 px-3 text-left">Server</th>
-                    <th class="py-2 px-2 text-center">Aces</th>
-                    <th class="py-2 px-2 text-center">Bad Srv</th>
-                    <th class="py-2 px-2 text-center">Srv Rallies</th>
-                    <th class="py-2 px-2 text-center">Pts Won on Srv</th>
-                    <th class="py-2 px-2 text-center">Win %</th>
-                    <th class="py-2 px-2 text-center">Best Run</th>
+                    ${sortThHtml('serve', 'Server', 'label', 'left')}
+                    ${sortThHtml('serve', 'Aces', 'aces')}
+                    ${sortThHtml('serve', 'Bad Srv', 'fails')}
+                    ${sortThHtml('serve', 'Srv Rallies', 'serves')}
+                    ${sortThHtml('serve', 'Pts Won', 'ptsWon')}
+                    ${sortThHtml('serve', 'Win %', 'winPct')}
+                    ${sortThHtml('serve', 'Best Run', 'bestRun')}
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 tabular-nums">
-                  ${serveInfo.servers.length ? serveInfo.servers.map(s => {
-                    const wp = pctNum(s.ptsWonOnServe, s.serveRallies);
-                    return `
+                  ${(() => {
+                    const sSort = state.vsSort.serve || { by: 'ptsWon', dir: 'desc' };
+                    const rows = CatchballStats.sortRows(unified.serveStats.byServer, sSort.by, sSort.dir);
+                    return rows.length ? rows.map(s => `
                       <tr class="hover:bg-slate-50">
-                        <td class="py-2 px-3 font-extrabold text-navy-900">${s.number === 'Team' ? 'Unassigned' : '#' + escapeHtml(s.number) + (s.name ? ' ' + escapeHtml(s.name) : '')}</td>
+                        <td class="py-2 px-3 font-extrabold text-navy-900">${escapeHtml(s.label)}</td>
                         <td class="py-2 px-2 text-center font-bold text-sky-700">${s.aces}</td>
-                        <td class="py-2 px-2 text-center font-bold text-rose-700">${s.badServes}</td>
-                        <td class="py-2 px-2 text-center text-slate-700">${s.serveRallies}</td>
-                        <td class="py-2 px-2 text-center font-bold text-emerald-700">${s.ptsWonOnServe}</td>
-                        <td class="py-2 px-2 text-center font-extrabold">${wp}%</td>
+                        <td class="py-2 px-2 text-center font-bold text-rose-700">${s.fails}</td>
+                        <td class="py-2 px-2 text-center text-slate-700">${s.serves}</td>
+                        <td class="py-2 px-2 text-center font-bold text-emerald-700">${s.ptsWon}</td>
+                        <td class="py-2 px-2 text-center font-extrabold">${s.winPct}%</td>
                         <td class="py-2 px-2 text-center"><span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 font-extrabold">${s.bestRun}</span></td>
                       </tr>
-                    `;
-                  }).join('') : `<tr><td colspan="7" class="py-4 text-center text-slate-400">No serve rallies logged in this filter yet.</td></tr>`}
+                    `).join('') : `<tr><td colspan="7" class="py-4 text-center text-slate-400">No serve rallies logged in this filter yet.</td></tr>`;
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -5694,67 +5740,197 @@
             </div>
           `;
         } else if (activeVTab === 'players') {
-          const pStats = computePlayerStats(setFiltered)
-            .filter(p => p.attacks > 0 || p.blockKill > 0 || p.serveOk > 0 || p.serveFail > 0 || p.unfErr > 0 || p.badPass > 0 || p.noCoverage > 0 || p.touchOut > 0)
-            .sort((a, b) => (b.netImpact - a.netImpact) || (b.attackPts - a.attackPts));
-
-          body.innerHTML = pStats.length ? `
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              ${pStats.map(p => {
-                const conv = pctNum(p.attackPts, p.attacks);
-                const errs = p.unfErr + p.serveFail + p.badPass + p.noCoverage + p.touchOut;
-                return `
-                  <div class="rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 flex items-center justify-between gap-3">
-                    <div class="min-w-0 space-y-1">
-                      <div class="flex items-center gap-1.5">
-                        <span class="px-2 py-0.5 rounded-lg bg-navy-900 text-white text-xs font-black">#${escapeHtml(p.number)}</span>
-                        <span class="font-extrabold text-sm text-navy-900 truncate">${escapeHtml(p.name || 'Player')}</span>
-                      </div>
-                      <div class="text-[11px] font-bold text-slate-600">
-                        Atk ${p.attackPts}/${p.attacks} · Blk ${p.blockKill} · Ace ${p.serveOk} · Err ${errs}
-                      </div>
-                      <div class="flex flex-wrap gap-1 text-[10px] font-extrabold">
-                        <span class="px-2 py-0.5 rounded-full ${p.netImpact > 0 ? 'bg-emerald-100 text-emerald-800' : p.netImpact < 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700'}">Net ${p.netImpact > 0 ? '+' + p.netImpact : p.netImpact}</span>
-                        ${p.bestServeRun ? `<span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800">Run ${p.bestServeRun}</span>` : ''}
-                        ${p.noCoverage ? `<span class="px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-800">NC ${p.noCoverage}</span>` : ''}
-                      </div>
-                    </div>
-                    ${buildDonutSvg(conv, 68, '#f97316', '#e2e8f0', '#0f172a')}
-                  </div>
-                `;
-              }).join('')}
+          const pSort = state.vsSort.players || { by: 'netImpact', dir: 'desc' };
+          const pRows = CatchballStats.sortRows(unified.players, pSort.by, pSort.dir);
+          body.innerHTML = pRows.length ? `
+            <div class="overflow-x-auto rounded-2xl border border-slate-200">
+              <table class="w-full text-xs sm:text-sm border-collapse">
+                <thead class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                  <tr>
+                    ${sortThHtml('players', 'Player', 'label', 'left')}
+                    ${sortThHtml('players', 'Net', 'netImpact')}
+                    ${sortThHtml('players', 'Pts Won', 'ptsWon')}
+                    ${sortThHtml('players', 'Kills', 'attackPts')}
+                    ${sortThHtml('players', 'Attacks', 'attacks')}
+                    ${sortThHtml('players', 'Conv %', 'attackConvPct')}
+                    ${sortThHtml('players', 'Blocks', 'blockKill')}
+                    ${sortThHtml('players', 'Aces', 'aces')}
+                    ${sortThHtml('players', 'Errors', 'errors')}
+                    ${sortThHtml('players', 'No Cov', 'noCov')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  ${pRows.map(p => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="py-2 px-3 font-extrabold text-navy-900 whitespace-nowrap">
+                        <span class="inline-block px-1.5 py-0.5 rounded bg-navy-900 text-white text-[10px] font-black mr-1.5">#${escapeHtml(p.number)}</span>${escapeHtml(p.name || 'Player')}
+                      </td>
+                      <td class="py-2 px-2 text-center">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-black ${p.netImpact > 0 ? 'bg-emerald-100 text-emerald-800' : p.netImpact < 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}">${p.netImpact > 0 ? '+' + p.netImpact : p.netImpact}</span>
+                      </td>
+                      <td class="py-2 px-2 text-center font-bold text-emerald-700">${p.ptsWon}</td>
+                      <td class="py-2 px-2 text-center font-bold text-orange-700">${p.attackPts}</td>
+                      <td class="py-2 px-2 text-center text-slate-700">${p.attacks}</td>
+                      <td class="py-2 px-2 text-center font-extrabold text-navy-900">${p.attackConvPct}%</td>
+                      <td class="py-2 px-2 text-center font-bold text-lime-700">${p.blockKill}</td>
+                      <td class="py-2 px-2 text-center font-bold text-sky-700">${p.aces}</td>
+                      <td class="py-2 px-2 text-center font-bold text-rose-700">${p.errors}</td>
+                      <td class="py-2 px-2 text-center font-bold text-fuchsia-700">${p.noCov}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
             </div>
           ` : `<div class="rounded-xl bg-slate-50 p-5 text-center text-xs text-slate-400">No individual player actions logged in this filter yet.</div>`;
         } else if (activeVTab === 'lineups') {
-          const rMap = computeRotationStats(setFiltered);
+          const rSort = state.vsSort.rotations || { by: 'netDiff', dir: 'desc' };
+          const fSort = state.vsSort.frontChem || { by: 'netDiff', dir: 'desc' };
+          const bSort = state.vsSort.backChem || { by: 'netDiff', dir: 'desc' };
+          const chemMode = state.chemistryMode === 'pairs' ? 'pairs' : 'full';
+          const rotRows = CatchballStats.sortRows(unified.rotations, rSort.by, rSort.dir);
+          const frontRows = CatchballStats.sortRows(chemMode === 'pairs' ? unified.chemistry.frontPairs : unified.chemistry.frontFull, fSort.by, fSort.dir);
+          const backRows = CatchballStats.sortRows(chemMode === 'pairs' ? unified.chemistry.backPairs : unified.chemistry.backFull, bSort.by, bSort.dir);
+
           body.innerHTML = `
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              ${[1, 2, 3, 4, 5, 6].map(r => {
-                const row = rMap[r];
-                const diff = row.ourTotal - row.oppTotal;
-                const kPct = pctNum(row.centerS + row.lineS, row.centerS + row.centerF + row.lineS + row.lineF);
-                const refSet = state.visualStatsSet === 'all' ? state.activeSet : Number(state.visualStatsSet);
-                const cm = getActiveCourtMap(refSet, r);
-                const front = [4, 3, 2].map(z => cm[z] ? '#' + cm[z] : '—').join(' · ');
-                const back = [5, 6, 1].map(z => cm[z] ? '#' + cm[z] : '—').join(' · ');
-                return `
-                  <div class="rounded-2xl border p-3.5 space-y-2 ${diff > 0 ? 'bg-emerald-50/40 border-emerald-200' : diff < 0 ? 'bg-rose-50/40 border-rose-200' : 'bg-slate-50/60 border-slate-200'}">
-                    <div class="flex items-center justify-between">
-                      <span class="text-sm font-black text-navy-900">Rotation R${r}</span>
-                      <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${diff > 0 ? 'bg-emerald-600 text-white' : diff < 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'}">${row.ourTotal} - ${row.oppTotal} (${diff > 0 ? '+' + diff : diff})</span>
-                    </div>
-                    <div class="text-[11px] font-bold text-slate-700">
-                      <div><span class="text-sky-700">Front:</span> ${escapeHtml(front)}</div>
-                      <div><span class="text-indigo-700">Back:</span> ${escapeHtml(back)}</div>
-                    </div>
-                    <div class="flex flex-wrap gap-1.5 text-[10px] font-extrabold pt-1 border-t border-slate-200/70">
-                      <span class="px-2 py-0.5 rounded bg-white border border-slate-200">Kill ${kPct}%</span>
-                      <span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">Srv Run ${row.bestServeRun}</span>
-                      <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">Rec Stuck ${row.worstReceiveRun}</span>
-                    </div>
+            <div class="space-y-4">
+              <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 class="text-xs sm:text-sm font-black text-navy-900">Rotations &amp; Active Front/Back Lineups (Click any header to sort)</h4>
+                    <p class="text-[11px] text-slate-500">Rotation # stays intact across substitutions — subbed Front/Back lineups appear directly under each rotation.</p>
                   </div>
-                `;
-              }).join('')}
+                  <span class="text-[11px] font-bold text-slate-500">Sorted by <strong class="text-navy-900">${escapeHtml(rSort.by)}</strong> (${rSort.dir === 'desc' ? 'High → Low' : 'Low → High'})</span>
+                </div>
+                <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                  <table class="w-full text-xs border-collapse">
+                    <thead class="bg-slate-900 text-white text-[11px] uppercase tracking-wider">
+                      <tr>
+                        ${sortThHtml('rotations', 'Rot #', 'rotation', 'left')}
+                        ${sortThHtml('rotations', 'Our', 'ourPts')}
+                        ${sortThHtml('rotations', 'Opp', 'oppPts')}
+                        ${sortThHtml('rotations', 'Diff', 'netDiff')}
+                        ${sortThHtml('rotations', 'Win %', 'winPct')}
+                        ${sortThHtml('rotations', 'Atk Conv', 'attackConvPct')}
+                        ${sortThHtml('rotations', 'Srv Run', 'srvRun')}
+                        ${sortThHtml('rotations', 'Rec Stuck', 'recStuck')}
+                        ${sortThHtml('rotations', 'Front Row (Z4·Z3·Z2)', 'frontRow', 'left')}
+                        ${sortThHtml('rotations', 'Back Row (Z5·Z6·Z1)', 'backRow', 'left')}
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 tabular-nums">
+                      ${rotRows.map(row => {
+                        const refSet = state.visualStatsSet === 'all' ? state.activeSet : Number(state.visualStatsSet);
+                        const cm = getActiveCourtMap(refSet, row.rotation);
+                        const fallbackFront = [4, 3, 2].map(z => cm[z] ? formatPlayerShort(cm[z]) : '').filter(Boolean).join(', ');
+                        const fallbackBack = [5, 6, 1].map(z => cm[z] ? formatPlayerShort(cm[z]) : '').filter(Boolean).join(', ');
+                        const fDisp = row.frontRow || fallbackFront || '—';
+                        const bDisp = row.backRow || fallbackBack || '—';
+                        const mainTr = `
+                          <tr class="${row.netDiff > 0 ? 'bg-emerald-50/35 hover:bg-emerald-50/60' : row.netDiff < 0 ? 'bg-rose-50/35 hover:bg-rose-50/60' : 'hover:bg-slate-50'}">
+                            <td class="py-2 px-3 font-black text-navy-900 whitespace-nowrap">
+                              R${row.rotation}${row.variants.length > 1 ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-extrabold">${row.variants.length} lineups</span>` : ''}
+                            </td>
+                            <td class="py-2 px-2 text-center font-bold text-emerald-700">${row.ourPts}</td>
+                            <td class="py-2 px-2 text-center font-bold text-rose-700">${row.oppPts}</td>
+                            <td class="py-2 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[11px] font-black ${row.netDiff > 0 ? 'bg-emerald-600 text-white' : row.netDiff < 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700'}">${row.netDiff > 0 ? '+' + row.netDiff : row.netDiff}</span></td>
+                            <td class="py-2 px-2 text-center font-extrabold text-navy-900">${row.winPct}%</td>
+                            <td class="py-2 px-2 text-center font-bold text-orange-800">${row.attacks ? `${row.attackConvPct}% <span class="text-[10px] text-slate-500">(${row.kills}/${row.attacks})</span>` : '—'}</td>
+                            <td class="py-2 px-2 text-center font-bold text-teal-800">${row.srvRun}</td>
+                            <td class="py-2 px-2 text-center font-bold text-rose-700">${row.recStuck}</td>
+                            <td class="py-2 px-3 text-[11px] font-semibold text-sky-900 max-w-[210px] truncate" title="${escapeHtml(fDisp)}">${escapeHtml(fDisp)}</td>
+                            <td class="py-2 px-3 text-[11px] font-semibold text-indigo-900 max-w-[210px] truncate" title="${escapeHtml(bDisp)}">${escapeHtml(bDisp)}</td>
+                          </tr>
+                        `;
+                        const varTrs = row.variants.length > 1 ? row.variants.map((v, vi) => `
+                          <tr class="bg-indigo-50/35 text-[11px]">
+                            <td class="py-1.5 pl-6 pr-2 font-bold text-indigo-800 whitespace-nowrap">↳ R${row.rotation} Lineup #${vi + 1}</td>
+                            <td class="py-1.5 px-2 text-center font-bold text-emerald-700">${v.ourPts}</td>
+                            <td class="py-1.5 px-2 text-center font-bold text-rose-700">${v.oppPts}</td>
+                            <td class="py-1.5 px-2 text-center font-black ${v.netDiff > 0 ? 'text-emerald-700' : v.netDiff < 0 ? 'text-rose-700' : 'text-slate-600'}">${v.netDiff > 0 ? '+' + v.netDiff : v.netDiff}</td>
+                            <td class="py-1.5 px-2 text-center font-bold">${v.winPct}%</td>
+                            <td class="py-1.5 px-2 text-center text-slate-600">${v.attacks ? v.attackConvPct + '%' : '—'}</td>
+                            <td class="py-1.5 px-2 text-center text-slate-400">—</td>
+                            <td class="py-1.5 px-2 text-center text-slate-400">—</td>
+                            <td class="py-1.5 px-3 text-sky-900 font-medium">${escapeHtml(v.frontRow || '—')}</td>
+                            <td class="py-1.5 px-3 text-indigo-900 font-medium">${escapeHtml(v.backRow || '—')}</td>
+                          </tr>
+                        `).join('') : '';
+                        return mainTr + varTrs;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="space-y-2.5 pt-2 border-t border-slate-200">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 class="text-xs sm:text-sm font-black text-navy-900">Front &amp; Back Line Chemistry (High → Low)</h4>
+                  <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-extrabold">
+                    <button type="button" data-vs-chem="full" class="px-2.5 py-1 rounded-lg transition ${chemMode === 'full' ? 'bg-navy-900 text-white' : 'text-slate-600 hover:text-navy-900'}">Full Line (3)</button>
+                    <button type="button" data-vs-chem="pairs" class="px-2.5 py-1 rounded-lg transition ${chemMode === 'pairs' ? 'bg-navy-900 text-white' : 'text-slate-600 hover:text-navy-900'}">Pairs (2)</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+                  <div class="overflow-x-auto rounded-2xl border border-sky-200">
+                    <div class="bg-sky-50 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-sky-900 border-b border-sky-200">Front Line Offense (${chemMode === 'full' ? 'Z4·Z3·Z2 Trios' : 'Front Pairs'})</div>
+                    <table class="w-full text-xs border-collapse">
+                      <thead class="bg-slate-900 text-white text-[10px] uppercase tracking-wider">
+                        <tr>
+                          ${sortThHtml('frontChem', 'Front Lineup', 'label', 'left')}
+                          ${sortThHtml('frontChem', 'Pts', 'rallies')}
+                          ${sortThHtml('frontChem', 'Our', 'ourPts')}
+                          ${sortThHtml('frontChem', 'Opp', 'oppPts')}
+                          ${sortThHtml('frontChem', 'Diff', 'netDiff')}
+                          ${sortThHtml('frontChem', 'Win %', 'winPct')}
+                          ${sortThHtml('frontChem', 'Atk+Blk', 'atkBlk')}
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100 tabular-nums">
+                        ${frontRows.length ? frontRows.map(c => `
+                          <tr class="hover:bg-sky-50/40">
+                            <td class="py-1.5 px-3 font-bold text-navy-900">${escapeHtml(c.label)}</td>
+                            <td class="py-1.5 px-2 text-center text-slate-600">${c.rallies}</td>
+                            <td class="py-1.5 px-2 text-center font-bold text-emerald-700">${c.ourPts}</td>
+                            <td class="py-1.5 px-2 text-center font-bold text-rose-700">${c.oppPts}</td>
+                            <td class="py-1.5 px-2 text-center font-black ${c.netDiff > 0 ? 'text-emerald-700' : c.netDiff < 0 ? 'text-rose-700' : 'text-slate-600'}">${c.netDiff > 0 ? '+' + c.netDiff : c.netDiff}</td>
+                            <td class="py-1.5 px-2 text-center font-extrabold">${c.winPct}%</td>
+                            <td class="py-1.5 px-2 text-center font-bold text-orange-700">${c.atkBlk}</td>
+                          </tr>
+                        `).join('') : `<tr><td colspan="7" class="py-4 text-center text-slate-400">No front-row lineup data yet.</td></tr>`}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="overflow-x-auto rounded-2xl border border-indigo-200">
+                    <div class="bg-indigo-50 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-indigo-900 border-b border-indigo-200">Back Line Defense (${chemMode === 'full' ? 'Z5·Z6·Z1 Trios' : 'Back Pairs'})</div>
+                    <table class="w-full text-xs border-collapse">
+                      <thead class="bg-slate-900 text-white text-[10px] uppercase tracking-wider">
+                        <tr>
+                          ${sortThHtml('backChem', 'Back Lineup', 'label', 'left')}
+                          ${sortThHtml('backChem', 'Pts', 'rallies')}
+                          ${sortThHtml('backChem', 'Our', 'ourPts')}
+                          ${sortThHtml('backChem', 'Opp', 'oppPts')}
+                          ${sortThHtml('backChem', 'Diff', 'netDiff')}
+                          ${sortThHtml('backChem', 'Save %', 'savePct')}
+                          ${sortThHtml('backChem', 'BP+NC', 'badPassNoCov')}
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100 tabular-nums">
+                        ${backRows.length ? backRows.map(c => `
+                          <tr class="hover:bg-indigo-50/40">
+                            <td class="py-1.5 px-3 font-bold text-navy-900">${escapeHtml(c.label)}</td>
+                            <td class="py-1.5 px-2 text-center text-slate-600">${c.rallies}</td>
+                            <td class="py-1.5 px-2 text-center font-bold text-emerald-700">${c.ourPts}</td>
+                            <td class="py-1.5 px-2 text-center font-bold text-rose-700">${c.oppPts}</td>
+                            <td class="py-1.5 px-2 text-center font-black ${c.netDiff > 0 ? 'text-emerald-700' : c.netDiff < 0 ? 'text-rose-700' : 'text-slate-600'}">${c.netDiff > 0 ? '+' + c.netDiff : c.netDiff}</td>
+                            <td class="py-1.5 px-2 text-center font-extrabold text-indigo-900">${c.savePct}%</td>
+                            <td class="py-1.5 px-2 text-center font-bold text-fuchsia-700">${c.badPassNoCov}</td>
+                          </tr>
+                        `).join('') : `<tr><td colspan="7" class="py-4 text-center text-slate-400">No back-row lineup data yet.</td></tr>`}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
             </div>
           `;
         }
@@ -6215,6 +6391,13 @@
         document.getElementById('inputMatchDate').value = state.matchDate || getTodayISO();
         document.getElementById('inputMatchTier').value = state.matchTier || 'Friendly';
         document.getElementById('inputActiveSet').value = String(state.activeSet);
+        const rs = CatchballStats.getRuleset(state.ruleset);
+        const rsSel = document.getElementById('inputTeamRuleset');
+        if (rsSel) rsSel.value = rs.id;
+        const rsNote = document.getElementById('setupRulesetNote');
+        if (rsNote) {
+          rsNote.innerHTML = `<strong class="text-navy-900">${escapeHtml(rs.label)} Rules:</strong> ${escapeHtml(rs.description)} Every <strong>Bad Srv -1</strong> &amp; <strong>No Cov -1</strong> adds <strong>+1 Opponent Point</strong>.`;
+        }
 
         // Archive list
         const archBadge = document.getElementById('archiveCountBadge');
@@ -6603,6 +6786,40 @@
         saveState();
         renderHeader();
       });
+      const rsSelectEl = document.getElementById('inputTeamRuleset');
+      if (rsSelectEl) {
+        rsSelectEl.addEventListener('change', e => {
+          state.ruleset = CatchballStats.normalizeRulesetId(e.target.value);
+          const rs = CatchballStats.getRuleset(state.ruleset);
+          saveState();
+          renderAll();
+          showToast(`Team ruleset set to ${rs.label} (${rs.sets12TargetPts} pts)`, 'success');
+        });
+      }
+      const vsBodyEl = document.getElementById('visualStatsBody');
+      if (vsBodyEl) {
+        vsBodyEl.addEventListener('click', e => {
+          const th = e.target.closest('th[data-sort-table][data-sort-field]');
+          if (th) {
+            const tbl = th.dataset.sortTable;
+            const field = th.dataset.sortField;
+            if (!state.vsSort) state.vsSort = defaultState().vsSort;
+            const prev = state.vsSort[tbl] || { by: field, dir: 'desc' };
+            state.vsSort[tbl] = prev.by === field
+              ? { by: field, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+              : { by: field, dir: 'desc' };
+            saveState();
+            renderTrendsTab();
+            return;
+          }
+          const chemBtn = e.target.closest('button[data-vs-chem]');
+          if (chemBtn) {
+            state.chemistryMode = chemBtn.dataset.vsChem === 'pairs' ? 'pairs' : 'full';
+            saveState();
+            renderTrendsTab();
+          }
+        });
+      }
 
       document.getElementById('saveMatchArchiveBtn').addEventListener('click', () => {
         if (state.events.length === 0) {

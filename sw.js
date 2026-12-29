@@ -1,8 +1,9 @@
-const CACHE_NAME = 'catchball-stats-v10';
+const CACHE_NAME = 'catchball-stats-v11';
 const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
+  './shared/stats-engine.js',
   './manifest.json',
   './icon.svg',
   './bostonet-logo.png'

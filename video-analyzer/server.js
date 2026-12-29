@@ -33,6 +33,7 @@ import {
   sanitizeEvents,
   summarizeEvents
 } from './pipeline.js';
+import { getRuleset, normalizeRulesetId } from './shared/stats-engine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -232,6 +233,7 @@ function buildCatchballPrompt(meta, rosterList, chunkState) {
 ${windowNote}${singleClipNote}
 
 === MATCH CONTEXT ===
+- Ruleset: ${(() => { const rs = getRuleset(meta.ruleset); return `${rs.label} (Sets 1–2 to ${rs.sets12TargetPts}, Set 3 to ${rs.set3TargetPts}, win by ${rs.winBy}; ${rs.serveClockSec}s serve clock; ${rs.maxTimeoutsPerSet} timeouts & ${rs.maxSubsPerSet} subs/set; Libero ${rs.liberoCanServe ? 'MAY serve' : 'cannot serve'})`; })()}
 - Match / Opponent: ${meta.matchName} | Date: ${meta.matchDate} | Tier: ${meta.tier} | Set: ${meta.setNumber}
 - Reference Rotation: R${activeRot} | Reference Possession: ${activeSide === 'opp' ? 'Receiving (Opponent serves)' : 'Serving (Our team serves)'}
 
@@ -691,6 +693,7 @@ app.post('/api/jobs/analyze-photos', requireAuth, async (req, res) => {
     ourSide: body.ourSide === 'far' ? 'far' : 'near',
     ourJerseyColor: String(body.ourJerseyColor || '').trim().slice(0, 60),
     oppJerseyColor: String(body.oppJerseyColor || '').trim().slice(0, 60),
+    ruleset: normalizeRulesetId(body.ruleset),
     visualHints: String(body.visualHints || '').trim().slice(0, 1500)
   };
   const rosterList = parseRosterText(body.rosterText);
@@ -720,6 +723,7 @@ app.post('/api/jobs/analyze-photos', requireAuth, async (req, res) => {
         ourSide: meta.ourSide,
         ourJerseyColor: meta.ourJerseyColor,
         oppJerseyColor: meta.oppJerseyColor,
+        ruleset: meta.ruleset,
         visualHints: meta.visualHints,
         rosterText: String(body.rosterText || '').slice(0, 4000)
       },
@@ -881,6 +885,7 @@ app.post('/api/jobs/upload-analyze', requireAuth, async (req, res) => {
       ourSide: fields.ourSide === 'far' ? 'far' : 'near',
       ourJerseyColor: String(fields.ourJerseyColor || '').trim().slice(0, 60),
       oppJerseyColor: String(fields.oppJerseyColor || '').trim().slice(0, 60),
+      ruleset: normalizeRulesetId(fields.ruleset),
       visualHints: String(fields.visualHints || '').trim().slice(0, 1500)
     };
     const rosterList = parseRosterText(fields.rosterText);
@@ -900,6 +905,7 @@ app.post('/api/jobs/upload-analyze', requireAuth, async (req, res) => {
         ourSide: meta.ourSide,
         ourJerseyColor: meta.ourJerseyColor,
         oppJerseyColor: meta.oppJerseyColor,
+        ruleset: meta.ruleset,
         visualHints: meta.visualHints,
         rosterText: String(fields.rosterText || '').slice(0, 4000)
       },
@@ -998,6 +1004,7 @@ app.post('/api/jobs/analyze-youtube', requireAuth, async (req, res) => {
       ourSide: body.ourSide === 'far' ? 'far' : 'near',
       ourJerseyColor: String(body.ourJerseyColor || '').trim().slice(0, 60),
       oppJerseyColor: String(body.oppJerseyColor || '').trim().slice(0, 60),
+      ruleset: normalizeRulesetId(body.ruleset),
       visualHints: String(body.visualHints || '').trim().slice(0, 1500)
     };
     const rosterList = parseRosterText(body.rosterText);
@@ -1020,6 +1027,7 @@ app.post('/api/jobs/analyze-youtube', requireAuth, async (req, res) => {
         ourSide: meta.ourSide,
         ourJerseyColor: meta.ourJerseyColor,
         oppJerseyColor: meta.oppJerseyColor,
+        ruleset: meta.ruleset,
         visualHints: meta.visualHints,
         rosterText: String(body.rosterText || '').slice(0, 4000),
         rangeStartSec,
@@ -1127,6 +1135,7 @@ app.post('/api/jobs/:jobId/retry', requireAuth, async (req, res) => {
       ourSide: (body.ourSide || savedCfg.ourSide) === 'far' ? 'far' : 'near',
       ourJerseyColor: String(body.ourJerseyColor ?? savedCfg.ourJerseyColor ?? '').trim().slice(0, 60),
       oppJerseyColor: String(body.oppJerseyColor ?? savedCfg.oppJerseyColor ?? '').trim().slice(0, 60),
+      ruleset: normalizeRulesetId(body.ruleset ?? savedCfg.ruleset),
       visualHints: String(body.visualHints ?? savedCfg.visualHints ?? '').trim().slice(0, 1500)
     };
     const mimeType = String(job.mimeType || body.mediaItem?.mimeType || 'video/mp4').startsWith('video/')
@@ -1150,6 +1159,7 @@ app.post('/api/jobs/:jobId/retry', requireAuth, async (req, res) => {
           ourSide: meta.ourSide,
           ourJerseyColor: meta.ourJerseyColor,
           oppJerseyColor: meta.oppJerseyColor,
+          ruleset: meta.ruleset,
           visualHints: meta.visualHints,
           rosterText: rosterText.slice(0, 4000),
           rangeStartSec,
@@ -1250,6 +1260,7 @@ app.post('/api/jobs/:jobId/retry', requireAuth, async (req, res) => {
         ourSide: meta.ourSide,
         ourJerseyColor: meta.ourJerseyColor,
         oppJerseyColor: meta.oppJerseyColor,
+        ruleset: meta.ruleset,
         visualHints: meta.visualHints,
         rosterText: rosterText.slice(0, 4000)
       },
@@ -1549,6 +1560,7 @@ app.post('/api/jobs/:jobId/reclassify-clip', requireAuth, async (req, res) => {
       ourSide: savedCfg.ourSide === 'far' ? 'far' : 'near',
       ourJerseyColor: String(savedCfg.ourJerseyColor || ''),
       oppJerseyColor: String(savedCfg.oppJerseyColor || ''),
+      ruleset: normalizeRulesetId(savedCfg.ruleset),
       visualHints: String(savedCfg.visualHints || '')
     };
 

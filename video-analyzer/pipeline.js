@@ -1,5 +1,6 @@
 // Pure, unit-testable Catchball video analysis pipeline helpers
 // Shared by server.js and tests/pipeline.test.js
+import { applySubAndLineups } from './shared/stats-engine.js';
 
 export const ALLOWED_STAT_TYPES = new Set([
   'Attack',
@@ -397,54 +398,7 @@ export function getActiveCourtMapForRotation(startingLineup, rotation) {
 }
 
 export function applyDeterministicLineups(events, meta = {}, rosterList = []) {
-  const rosterMap = new Map(rosterList.map((p) => [String(p.number), p.name || '']));
-  const hasStarting6 = [1, 2, 3, 4, 5, 6].some((z) => meta.startingLineup && meta.startingLineup[z]);
-
-  let curRot = Math.min(6, Math.max(1, Number(meta.startingRotation) || 1));
-  let side = meta.startingServeSide === 'opp' ? 'opp' : 'us';
-  let curSet = Math.min(3, Math.max(1, Number(meta.setNumber) || 1));
-
-  return events.map((ev) => {
-    const evSet = Math.min(3, Math.max(curSet, Number(ev.set) || curSet));
-    const cm = hasStarting6 ? getActiveCourtMapForRotation(meta.startingLineup, curRot) : null;
-    const frontRow = cm ? formatRowPlayers([cm[4], cm[3], cm[2]], rosterMap) : ev.frontRow;
-    const backRow = cm ? formatRowPlayers([cm[5], cm[6], cm[1]], rosterMap) : ev.backRow;
-    const updated = {
-      ...ev,
-      set: evSet,
-      rotation: hasStarting6 ? curRot : (Number(ev.rotation) || curRot),
-      frontRow: frontRow || ev.frontRow,
-      backRow: backRow || ev.backRow
-    };
-
-    if (updated.statType === 'No Coverage' && updated.dropZone && cm) {
-      const zNum = Number(String(updated.dropZone).replace(/^Z/i, ''));
-      const corrNum = cm[zNum];
-      if (corrNum) {
-        const corrName = rosterMap.get(corrNum) || '';
-        updated.responsiblePlayer = corrNum;
-        updated.responsiblePlayerName = corrName;
-        if (!updated.player || updated.player === 'Team') {
-          updated.player = corrNum;
-          updated.playerName = corrName;
-        }
-      }
-    }
-
-    if (ev.statType === 'Set End') {
-      curSet = Math.min(3, evSet + 1);
-    } else if (hasStarting6 && ev.statType !== 'Substitution' && ev.statType !== 'Timeout') {
-      if (isScoringOurPoint(updated)) {
-        if (side === 'opp') {
-          curRot = curRot >= 6 ? 1 : curRot + 1;
-        }
-        side = 'us';
-      } else if (isScoringOppPoint(updated)) {
-        side = 'opp';
-      }
-    }
-    return updated;
-  });
+  return applySubAndLineups(events, meta, rosterList);
 }
 
 /**
