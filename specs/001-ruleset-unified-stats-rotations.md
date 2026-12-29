@@ -73,6 +73,7 @@ wrdana/catchballstats/
 3. `applySubAndLineups(events, meta, rosterList)` — replays events chronologically:
    - Maintains live 6-zone court map `Z1–Z6` starting from `startingLineup` rotated to `startingRotation`.
    - On `statType === 'Substitution'`: parses `zone` (`Z1–Z6`) and `outcome` (`In: #X ... / Out: #Y ...`), updates the live player occupying that zone **WITHOUT changing `rotation` (`R1–R6`)** and without changing serve possession!
+   - **Libero Replacement Memory & Automatic Front-Row Return:** When a Libero enters a back-row zone (`Z5/Z6/Z1` under Mamanet; `Z5/Z6` under Catchball Association), the engine remembers the exact player she replaced and rotates that slot link clockwise with the team; the moment the Libero rotates into the Front Row (`Z4/Z3/Z2`) — or `Z1` when `liberoCanServe` is `false` — the remembered original player is automatically rotated back onto the front line.
    - On `Timeout`: leaves `rotation`, `serveSide`, and court map unchanged.
    - On `Set End`: advances `set` for subsequent rallies without mutating pre-break rallies.
    - On side-out (our point while receiving): rotates the **current** live court map clockwise (`R1→R2→…→R6→R1`) so substituted players rotate cleanly with the rest of the team!

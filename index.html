@@ -2248,9 +2248,15 @@
 
         const liveZone = getLiveZoneForStartZone(sz, state.activeRotation);
         if (newVal && isPlayerLibero(newVal)) {
+          const rs = CatchballStats.getRuleset(state.ruleset);
           if (FRONT_ROW_ZONES.has(liveZone)) {
             renderAll();
-            showToast(`${formatPlayerShort(newVal)} is a Libero (Back Row only: Z5, Z6, Z1)`, 'error');
+            showToast(`${formatPlayerShort(newVal)} is a Libero (Back Row only: ${rs.liberoCanServe ? 'Z5, Z6, Z1' : 'Z5, Z6'})`, 'error');
+            return;
+          }
+          if (!rs.liberoCanServe && liveZone === 1) {
+            renderAll();
+            showToast(`${formatPlayerShort(newVal)} is a Libero (cannot serve in Z1 under ${rs.label} rules)`, 'error');
             return;
           }
           // Check if Libero is not already in another zone — use paired Libero In!

@@ -228,7 +228,7 @@ function buildCatchballPrompt(meta, rosterList, chunkState) {
 === CAMERA & TEAM IDENTIFICATION (EXTREMELY IMPORTANT) ===
 - ${sideDesc}
 - ${uniformDesc || 'Use the starting lineup and court side above to distinguish OUR TEAM from the OPPONENT.'}
-- Libero Jersey #: ${meta.liberoNumber ? '#' + meta.liberoNumber + ' (Back Row Z5/Z6/Z1 only)' : 'None specified'}
+- Libero Jersey #: ${meta.liberoNumber ? '#' + meta.liberoNumber + ' (Back Row ONLY — can NEVER play Front Row Z4/Z3/Z2; when the Libero replaces a back-row teammate, log Substitution "Libero In: #' + meta.liberoNumber + ' / Out: #X", and the replaced teammate automatically rotates back in as soon as that slot moves to Front Row Z4)' : 'None specified'}
 - Coach Visual Hints: ${meta.visualHints || 'None'}
 ${windowNote}${singleClipNote}
 

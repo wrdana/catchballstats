@@ -249,37 +249,98 @@ export function rotateCourtMapClockwise(courtMap) {
   return next;
 }
 
+export function rotateZoneRecordClockwise(zoneObj) {
+  if (!zoneObj) return {};
+  const next = {};
+  for (let i = 0; i < ROTATION_RING.length; i++) {
+    const fromZ = ROTATION_RING[i];
+    const toZ = ROTATION_RING[(i + 1) % ROTATION_RING.length];
+    if (zoneObj[fromZ]) next[toZ] = zoneObj[fromZ];
+  }
+  return next;
+}
+
+const FRONT_ROW_SET = new Set([4, 3, 2]);
+
 /**
- * Replays events chronologically, applying mid-set Substitutions to the live 6-zone
- * court map WITHOUT changing the Rotation # (R1-R6), rotating clockwise ONLY on side-outs,
- * correlating No Coverage drops to the live substituted player, and incrementing Set after Set End.
+ * Replays events chronologically, applying mid-set Substitutions & Libero swaps to the live 6-zone
+ * court map WITHOUT changing the Rotation # (R1-R6), remembering who each Libero replaced so the
+ * original player automatically rotates back in when moving to the Front Row (Z4/Z3/Z2 — or Z1
+ * when the active ruleset disallows Libero serving), rotating clockwise ONLY on side-outs,
+ * correlating No Coverage drops to the live active player, and incrementing Set after Set End.
  */
 export function applySubAndLineups(events, meta = {}, rosterList = []) {
   const rosterMap = new Map((Array.isArray(rosterList) ? rosterList : []).map((p) => [String(p.number).replace(/^#/, '').trim(), p.name || '']));
   const hasStarting6 = [1, 2, 3, 4, 5, 6].some((z) => meta.startingLineup && meta.startingLineup[z]);
+  const rs = getRuleset(meta.ruleset);
+  const cleanLibero = String(meta.liberoNumber || '').replace(/^#/, '').trim();
+  const isLiberoDisallowedZone = (z) => FRONT_ROW_SET.has(Number(z)) || (!rs.liberoCanServe && Number(z) === 1);
 
   let curRot = Math.min(6, Math.max(1, Number(meta.startingRotation) || 1));
   let side = meta.startingServeSide === 'opp' ? 'opp' : 'us';
   let curSet = Math.min(3, Math.max(1, Number(meta.setNumber) || 1));
   let liveMap = hasStarting6 ? getActiveCourtMapForRotation(meta.startingLineup, curRot) : null;
+  let activeLiberoSwaps = {}; // liveZone (1..6) -> { libero, replaced }
+
+  const enforceLiberoAutoOut = () => {
+    if (!liveMap) return;
+    Object.keys(activeLiberoSwaps).forEach((zKey) => {
+      const z = Number(zKey);
+      const swap = activeLiberoSwaps[z];
+      if (!swap || !swap.libero || !swap.replaced) return;
+      if (isLiberoDisallowedZone(z) && String(liveMap[z]) === String(swap.libero)) {
+        liveMap = { ...liveMap, [z]: swap.replaced };
+        delete activeLiberoSwaps[z];
+      }
+    });
+  };
 
   return (Array.isArray(events) ? events : []).map((ev) => {
     const evSet = Math.min(3, Math.max(curSet, Number(ev.set) || curSet));
 
-    // Apply mid-set substitution BEFORE stamping this row (and never change Rotation #!)
+    // Apply mid-set substitution / Libero swap BEFORE stamping this row (never changes Rotation #!)
     if (ev.statType === 'Substitution' && liveMap) {
       const sub = parseSubstitutionEvent(ev);
-      if (sub && sub.inNum) {
+      const outText = String(ev.outcome || '');
+      const isExplicitLiberoOut = /\blibero\s+out\b/i.test(outText);
+      const isExplicitLiberoIn = /\blibero\s+in\b/i.test(outText);
+      const isLiberoEntering = !isExplicitLiberoOut && Boolean(sub?.inNum) && (
+        isExplicitLiberoIn || (cleanLibero && String(sub.inNum) === cleanLibero)
+      );
+
+      if (sub) {
         let targetZ = sub.zoneNum;
         if (!targetZ && sub.outNum) {
           targetZ = [1, 2, 3, 4, 5, 6].find((z) => String(liveMap[z]) === String(sub.outNum)) || null;
         }
         if (targetZ) {
-          // If incoming player was already on court in another zone, swap cleanly
-          const prevZ = [1, 2, 3, 4, 5, 6].find((z) => z !== targetZ && String(liveMap[z]) === String(sub.inNum));
-          const displaced = liveMap[targetZ] || '';
-          liveMap = { ...liveMap, [targetZ]: sub.inNum };
-          if (prevZ) liveMap[prevZ] = displaced;
+          if (isLiberoEntering) {
+            if (!isLiberoDisallowedZone(targetZ)) {
+              // If this Libero was already replacing someone in another back-row slot, return that player first
+              Object.keys(activeLiberoSwaps).forEach((otherKey) => {
+                const oz = Number(otherKey);
+                if (oz !== targetZ && activeLiberoSwaps[oz] && String(activeLiberoSwaps[oz].libero) === String(sub.inNum)) {
+                  liveMap = { ...liveMap, [oz]: activeLiberoSwaps[oz].replaced };
+                  delete activeLiberoSwaps[oz];
+                }
+              });
+              const displaced = liveMap[targetZ] || sub.outNum || '';
+              const prevReplaced = activeLiberoSwaps[targetZ]?.replaced || displaced;
+              liveMap = { ...liveMap, [targetZ]: sub.inNum };
+              if (prevReplaced && String(prevReplaced) !== String(sub.inNum)) {
+                activeLiberoSwaps[targetZ] = { libero: sub.inNum, replaced: prevReplaced };
+              }
+            }
+          } else {
+            const incoming = sub.inNum || activeLiberoSwaps[targetZ]?.replaced || '';
+            if (incoming) {
+              const prevZ = [1, 2, 3, 4, 5, 6].find((z) => z !== targetZ && String(liveMap[z]) === String(incoming));
+              const displaced = liveMap[targetZ] || '';
+              liveMap = { ...liveMap, [targetZ]: incoming };
+              if (prevZ) liveMap[prevZ] = displaced;
+              delete activeLiberoSwaps[targetZ];
+            }
+          }
         }
       }
     }
@@ -316,6 +377,8 @@ export function applySubAndLineups(events, meta = {}, rosterList = []) {
         if (side === 'opp') {
           curRot = curRot >= 6 ? 1 : curRot + 1;
           liveMap = rotateCourtMapClockwise(liveMap);
+          activeLiberoSwaps = rotateZoneRecordClockwise(activeLiberoSwaps);
+          enforceLiberoAutoOut();
         }
         side = 'us';
       } else if (isOppPoint(updated)) {
